@@ -3,7 +3,7 @@
  const el=id=>document.getElementById(id);
  const message=t=>{const value=t||'';el('bmwGateMessage').textContent=value;el('bmwGateMessage').style.display=value?'block':'none';const top=el('bmwGateTopMessage');if(top){top.textContent=value;top.style.display=value?'block':'none'}};
  const parts=['bmwGateAuth','bmwGateRequest','bmwGatePending'];
- let gateSession=null,user=null,member=null,busy=false,checking=false,revalidating=false,signupBlockUntil=0,signupTicker=null,resendBlockUntil=0,resendTicker=null,signupMode=false,signupProfessional='',checkAgain=false;
+ let gateSession=null,portalStore=null,user=null,member=null,busy=false,checking=false,revalidating=false,signupBlockUntil=0,signupTicker=null,resendBlockUntil=0,resendTicker=null,signupMode=false,signupProfessional='',checkAgain=false;
  const baseHeaders=t=>({Authorization:'Bearer '+t});
  const show=(id)=>{for(const x of parts)el(x).style.display=x===id?'block':'none'};
  const setBusy=value=>{busy=value;for(const id of ['bmwGateEnter','bmwGateSignup','bmwGateReset','bmwGateResend','bmwGateRequestButton','bmwGateRecheck'])el(id).disabled=value};
@@ -57,6 +57,8 @@
    session=null;sessionStorage.removeItem('bmwx1-auth');
    localStorage.setItem('bmw-x1-arena-auth',JSON.stringify(wrapped));
   }
+  // Login único: mantém a sessão do PORTAL X sincronizada após refresh de token.
+  if(portalStore){try{portalStore.setItem('portal-x-session-v1',JSON.stringify({...wrapped,savedAt:Date.now()}))}catch{}}
  }
  async function jwt(){
   if(!gateSession)return null;
@@ -349,6 +351,14 @@
  setInterval(revalidate,60000);
  try{
   gateSession=JSON.parse(sessionStorage.getItem('bmwx1-auth')||'null')||JSON.parse(localStorage.getItem('bmw-x1-arena-auth')||'null');
+  if(!gateSession){
+   // Login único: reaproveita a sessão do PORTAL X (mesma origem, mesmo Supabase).
+   // A autorização continua conferida em checkSession() (gestor/visualizador/membro).
+   for(const store of [localStorage,sessionStorage]){
+    const saved=JSON.parse(store.getItem('portal-x-session-v1')||'null');
+    if(saved&&saved.access_token&&!(saved.savedAt&&Date.now()-saved.savedAt>30*24*3600*1000)){gateSession=saved;portalStore=store;break}
+   }
+  }
  }catch{gateSession=null}
  if(gateSession){
   show('bmwGateAuth');
