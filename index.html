@@ -254,9 +254,15 @@ async function refresh(){
    const valid=m.records.filter(p=>['CAPTADOR','CONSULTOR','CLOSER'].includes(p.role));
    if(valid.length!==m.records.length)throw Error('A base contém funções inválidas.');
    if(new Set(valid.map(p=>p.name)).size!==valid.length)throw Error('Há nomes duplicados na base.');
+   // Removidos da campanha a pedido da gestão (não fazem mais parte da empresa).
+   // MARCOS LEANDRO MUNIZ: desligado, removido em 20/12/2026 a pedido do Raphael.
+   // Sai do ranking, pódio, Corrida pela BMW, cards e individual; o histórico
+   // permanece nos arquivos de cálculo/conferência para auditoria.
+   const REMOVED_PARTICIPANTS=new Set(['MARCOS LEANDRO MUNIZ']);
+   const activeRecords=valid.filter(p=>!REMOVED_PARTICIPANTS.has(norm(p.name)));
    // Usar exclusivamente o VGV ativo identificado no TSExplorer (vgv_net_est).
    // O campo historico vgv_gross contem vendas canceladas e nao pode gerar XP.
-   people=valid.map(p=>{
+   people=activeRecords.map(p=>{
      const factor={CAPTADOR:1.4,CONSULTOR:1.2,CLOSER:1}[p.role];
      const months=(p.months||[]).map(m=>{
        const active=Number(m.vgv_net_est);
@@ -326,7 +332,7 @@ document.getElementById('saveBtn').onclick=save;document.getElementById('reloadB
 document.getElementById('installBtn').onclick=()=>{if(window.installPrompt){window.installPrompt.prompt();window.installPrompt=null}else alert('Android: Chrome → menu ⋮ → Instalar app. iPhone: Safari → Compartilhar → Adicionar à Tela de Início.')};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.installPrompt=e});
 menu();
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=68',{updateViaCache:'none'}).then(w=>w.update()).catch(()=>{}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=69',{updateViaCache:'none'}).then(w=>w.update()).catch(()=>{}));
 
 </script>
 <script>
