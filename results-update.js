@@ -118,7 +118,7 @@
   }
   const byKey=new Map();
   for(const p of people)byKey.set(p.role+'|'+norm(p.name),p);
-  const agg=new Map();let maxDate='',totalCasais=0,totalCancels=0;
+  const agg=new Map();let maxDate='',totalCasais=0,totalCancels=0;const unmatched=new Map();
   const field={CAPTADOR:'Promotor de marketing',CONSULTOR:'Liner',CLOSER:'Closer'};
   for(const {room,r} of rows){
    const d=r['Data de atendimento'].trim();const iso=d.slice(6)+'-'+d.slice(3,5)+'-'+d.slice(0,2);
@@ -134,7 +134,7 @@
    totalCancels+=canc;
    for(const role of Object.keys(field)){
     const name=norm(r[field[role]]);if(!name)continue;
-    const person=byKey.get(role+'|'+name);if(!person)continue;
+    const person=byKey.get(role+'|'+name);if(!person){const uk=role+'|'+name;unmatched.set(uk,(unmatched.get(uk)||0)+1);continue}
     const key=person.name+'|'+month;
     if(!agg.has(key))agg.set(key,{month,attend:0,q:0,sales:0,vgv_net_est:0,vgv_gross:0,cancels:0,cancel_vgv:0,cancel_rooms:{},rooms:{},renda_q_sum:0,renda_q_n:0});
     const m=agg.get(key);
@@ -167,11 +167,11 @@
   }
   payload={records,data_through:maxDate,status:'liquido_de_cancelamentos',
    notes:['Ranking líquido de cancelamentos: venda cancelada não pontua.','Resultado da pessoa soma todas as salas, sem duplicar casal.','Cancelamentos por pessoa ficam na aba individual.']};
-  return {totalCasais,totalCancels,maxDate,people:records.length};
+  return {totalCasais,totalCancels,maxDate,people:records.length,unmatched:[...unmatched.entries()].map(([k,n])=>({role:k.split('|')[0],name:k.split('|')[1],n})).sort((a,b)=>b.n-a.n),byRole:Object.fromEntries(['CAPTADOR','CONSULTOR','CLOSER'].map(r=>[r,records.filter(x=>x.role===r).length]))};
  }
  document.getElementById('resultsPreview').onclick=async()=>{
   try{status('Calculando…');const s=await compute();
-   status('Conferido: '+fmt2.format(s.totalCasais)+' casais somando as salas, base até '+s.maxDate.split('-').reverse().join('/')+', '+fmt2.format(s.totalCancels)+' contratos cancelados fora da pontuação, '+s.people+' profissionais do ranking.');
+   status('Conferido: '+fmt2.format(s.totalCasais)+' casais somando as salas, base até '+s.maxDate.split('-').reverse().join('/')+', '+fmt2.format(s.totalCancels)+' contratos cancelados fora da pontuação, '+s.people+' profissionais do ranking ('+s.byRole.CAPTADOR+' captadores, '+s.byRole.CONSULTOR+' consultores, '+s.byRole.CLOSER+' closers).'+(s.unmatched.length?' ⚠️ '+s.unmatched.length+' nome(s) dos CSVs fora da lista oficial — ninguém foi apagado, confira abaixo: '+s.unmatched.map(u=>u.name+' ('+u.role+', '+u.n+'x)').join('; '):' Todos os nomes dos CSVs estão na lista oficial.'));
    document.getElementById('resultsPublish').disabled=false;document.getElementById('resultsDownload').disabled=false;
   }catch(e){status('Erro: '+e.message)}
  };
