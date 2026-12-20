@@ -2,9 +2,6 @@
 (function(){
  const style=document.createElement('style');
  style.textContent=`
- #arenaRulesSummary{margin:12px 0;padding:14px;border:1px solid #8a6d2f;border-radius:14px;background:linear-gradient(120deg,#17130a,#0d0d10);color:#f5ead2}
- #arenaRulesSummary h3{margin:0 0 6px;color:#f0c56a;font-size:16px}
- #arenaRulesSummary p{margin:4px 0;font-size:13px;line-height:1.55;color:#e8dfca}
  #arenaRace{margin:12px 0;padding:14px;border:1px solid #3a3a42;border-radius:14px;background:#101014;color:#fff}
  #arenaRace h3{margin:0 0 10px;color:#f0c56a;font-size:15px}
  .race-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(80px,2fr) auto;gap:10px;align-items:center;margin:8px 0;font-size:13px}
@@ -27,22 +24,11 @@
  const esc2=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  const fmt2=new Intl.NumberFormat('pt-BR');
 
- // Resumo de regras + declaração líquido de cancelamentos, visível no ranking
+ // Resumo de regras fica na aba Regras/Gestão (pedido do Raphael 20/12/2026):
+ // o blocão saiu da tela do ranking; aqui só a Corrida pela BMW.
  const rankingPanelEl=document.getElementById('ranking');
- if(rankingPanelEl&&!document.getElementById('arenaRulesSummary')){
-  const box=document.createElement('div');box.id='arenaRulesSummary';
-  box.innerHTML='<h3>🏆 Campanha BMW X1 2012 · 01/07 a 31/12/2026</h3>'+
-  '<p><b>Ranking líquido de cancelamentos:</b> venda cancelada <b>não pontua</b> — todo cancelamento é tirado da conta. Na aba individual, cada pessoa vê os próprios cancelamentos.</p>'+
-  '<p><b>XP pelo VGV líquido:</b> captador 1.400 XP · consultoria 1.200 XP · closer 1.000 XP a cada R$ 1.000. Resultado da pessoa soma <b>todas as salas</b> (DREAMS HOUSE + ROMANTIC + SALA CAPITAL), sem duplicar casal.</p>'+
-  '<p><b>Presença e pontualidade:</b> 50.000 XP por dia corrido desde a entrada/retorno na campanha; faltas e atrasos são descontados por Raphael ou Luis, com justificativa.</p>'+
-  '<p><b>TOP mensal por função:</b> 1º 600.000 · 2º 400.000 · 3º 200.000 XP (crédito automático de julho a outubro).</p>'+
-  '<p><b>Só captadores:</b> renda média mensal dos casais qualificados 300/200/100 mil XP · casais qualificados/mês, só a maior faixa: acima de 20 = 100 mil, 25 = 140 mil, 30 = 170 mil, 35 = 200 mil, 40 = 240 mil, 45 = 270 mil, 50 = 300 mil, 55 = 340 mil, 60 = 370 mil, 65 = 400 mil XP.</p>'+
-  '<p><b>Só consultores:</b> eficiência (vendas ÷ atendimentos), exige VGV líquido acumulado de pelo menos R$ 3 milhões, só a maior faixa: 20% = 600 mil até 60% ou mais = 2.400.000 XP.</p>'+
-  '<p><b>Só closers:</b> entrada efetiva, exige VGV líquido de pelo menos R$ 3 milhões e <b>só o Luis lança</b>: acima de 3% = 1.000.000 até acima de 10% = 2.400.000 XP, só a maior faixa.</p>'+
-  '<p><b>Uma pessoa, uma função oficial:</b> só conta a função oficial de cada profissional. Entrada em outra função não soma e não aparece na classificação — fica listada na Gestão como "fora da função oficial", para auditoria. <b>Alex de Mendes Brito conta só como consultor</b> (a entrada dele como closer não conta). <b>Taina Joice Silva Souza virou consultora</b> — pela regra do último resultado do consultor, ela fica na campanha e pontua como consultora.</p>'+
-  '<p><b>Não pontua:</b> meeting ministrado e ticket médio. <b>Equiparação de entrada:</b> quem entra novo entra com o mesmo resultado do último colocado do mês passado — os novos de dezembro recebem como base o XP do último colocado no fechamento de novembro/2026, somado ao resultado próprio de dezembro, em parcela separada para auditoria, sem alterar o VGV. Felipe: início provisório em 04/07/2026 até confirmar a admissão. <b>Apuração final em 31/12/2026</b>, com todos os cancelamentos excluídos e o ranking recalculado.</p>';
+ if(rankingPanelEl&&!document.getElementById('arenaRace')){
   const podium=document.getElementById('podium');
-  rankingPanelEl.insertBefore(box,podium);
   const race=document.createElement('div');race.id='arenaRace';
   race.innerHTML='<h3>🏁 Corrida pela BMW X1 — distância pro líder</h3><div id="arenaRaceRows"><p class="muted">Carregando…</p></div>';
   rankingPanelEl.insertBefore(race,podium.nextSibling);
