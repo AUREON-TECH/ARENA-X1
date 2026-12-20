@@ -39,6 +39,7 @@
   '<p><b>Só captadores:</b> renda média mensal dos casais qualificados 300/200/100 mil XP · casais qualificados/mês, só a maior faixa: acima de 20 = 100 mil, 25 = 140 mil, 30 = 170 mil, 35 = 200 mil, 40 = 240 mil, 45 = 270 mil, 50 = 300 mil, 55 = 340 mil, 60 = 370 mil, 65 = 400 mil XP.</p>'+
   '<p><b>Só consultores:</b> eficiência (vendas ÷ atendimentos), exige VGV líquido acumulado de pelo menos R$ 3 milhões, só a maior faixa: 20% = 600 mil até 60% ou mais = 2.400.000 XP.</p>'+
   '<p><b>Só closers:</b> entrada efetiva, exige VGV líquido de pelo menos R$ 3 milhões e <b>só o Luis lança</b>: acima de 3% = 1.000.000 até acima de 10% = 2.400.000 XP, só a maior faixa.</p>'+
+  '<p><b>Uma pessoa, uma função oficial:</b> só conta a função oficial de cada profissional. Entrada em outra função não soma e não aparece na classificação — fica listada na Gestão como "fora da função oficial", para auditoria. <b>Alex de Mendes Brito conta só como consultor</b> (a entrada dele como closer não conta).</p>'+
   '<p><b>Não pontua:</b> meeting ministrado e ticket médio. <b>Equiparação:</b> só quem tem zero XP próprio recebe os pontos do último com XP positivo, sem alterar o VGV. Felipe: início provisório em 04/07/2026 até confirmar a admissão. <b>Apuração final em 31/12/2026</b>, com todos os cancelamentos excluídos e o ranking recalculado.</p>';
   const podium=document.getElementById('podium');
   rankingPanelEl.insertBefore(box,podium);
@@ -95,6 +96,18 @@
  '<div class="toolbar"><button class="btn" type="button" id="resultsPreview">Conferir cálculo</button><button class="btn primary" type="button" id="resultsPublish" disabled>Publicar resultados</button><button class="btn" type="button" id="resultsDownload" disabled>Baixar base calculada</button></div>'+
  '<p class="muted" id="resultsStatus" role="status"></p></details>';
  management.insertBefore(section,management.querySelector('.form-grid'));
+ // Painel Gestão: função oficial única por pessoa (auditoria, sem apagar histórico)
+ const rolePanel=document.createElement('section');rolePanel.id='officialRolePanel';
+ rolePanel.style.cssText='margin:17px 0;padding:14px;border:1px solid #8a6d2f;border-radius:12px;background:#17130a;color:#f5ead2';
+ rolePanel.innerHTML='<details><summary style="cursor:pointer;font-weight:800;color:#f0c56a">👤 Função oficial — uma pessoa, uma função que conta</summary>'+
+ '<p class="muted" style="color:#d8cdb2">Só a função oficial pontua e aparece na classificação. Entradas em outra função ficam <b>fora da função oficial</b>: não somam, não aparecem no ranking e ficam aqui para auditoria, sem apagar histórico.</p>'+
+ '<p><b>Definido pela gestão em 20/12/2026:</b></p><ul>'+
+ '<li><b>ALEX DE MENDES BRITO — função oficial: CONSULTOR.</b> A entrada como CLOSER está fora da função oficial: não conta, não soma, não aparece na classificação.</li>'+
+ '<li><b>MARCOS LEANDRO MUNIZ — removido da campanha</b> (desligado, não faz mais parte da empresa). Fora do ranking; histórico preservado nos arquivos de conferência.</li></ul>'+
+ '<p><b>Aguardando definição da função oficial</b> (aparecem em mais de uma função nos CSVs das salas até 19/12; enquanto não definir, vale a função que já está na lista oficial do app e a outra fica fora da função oficial no importador):</p><ul>'+
+ ['BRENDA KEROLAYNE OLIVEIRA DOS — CONSULTOR, CLOSER','DANIEL MARCOS ROCHA DE OLIVEIR — CLOSER, CONSULTOR','FABIANE FERREIRA TAVARES — CLOSER, CONSULTOR','FABRICIO LELIS BIGNARDI — CLOSER, CONSULTOR','GABRIELLA FURTADO GOMES FIGUEI — CONSULTOR, CAPTADOR, CLOSER','JESSICA DE LIMA RIBEIRO — CONSULTOR, CLOSER','JOSE NETO — CLOSER, CONSULTOR','KARINA FONTAN NASCIMENTO — CONSULTOR, CLOSER','KIMBERLY CRISTINA TAVARES — CLOSER, CONSULTOR','LUIS ALVES DO AMARAL NETO — CLOSER, CONSULTOR','MARCEL VINICIUS DORADO EUGENI — CONSULTOR, CLOSER','MARCELO DE FREITAS MATHEUS — CONSULTOR, CLOSER','PETERSON GUERREIRO — CONSULTOR, CLOSER','RUTEMBERG CORREIA — CLOSER, CONSULTOR','STELLA CHRISTY DIAS — CONSULTOR, CLOSER'].map(n=>'<li>'+n+'</li>').join('')+
+ '</ul><p class="muted" style="color:#d8cdb2">Nomes como vêm nos CSVs (alguns truncados na origem). Defina a função oficial de cada um com a gestão para travar no app igual ao Alex.</p></details>';
+ management.insertBefore(rolePanel,section);
  let payload=null;
  const status=t=>{document.getElementById('resultsStatus').textContent=t};
  function parseCsv(text){
@@ -167,11 +180,22 @@
   }
   payload={records,data_through:maxDate,status:'liquido_de_cancelamentos',
    notes:['Ranking líquido de cancelamentos: venda cancelada não pontua.','Resultado da pessoa soma todas as salas, sem duplicar casal.','Cancelamentos por pessoa ficam na aba individual.']};
-  return {totalCasais,totalCancels,maxDate,people:records.length,unmatched:[...unmatched.entries()].map(([k,n])=>({role:k.split('|')[0],name:k.split('|')[1],n})).sort((a,b)=>b.n-a.n),byRole:Object.fromEntries(['CAPTADOR','CONSULTOR','CLOSER'].map(r=>[r,records.filter(x=>x.role===r).length]))};
+  const officialByName=new Map(people.map(p=>[norm(p.name),p.role]));
+  const REMOVED_NAMES=new Set(['MARCOS LEANDRO MUNIZ']); // desligado, removido em 20/12/2026
+  const unmatchedList=[...unmatched.entries()].map(([k,n])=>({role:k.split('|')[0],name:k.split('|')[1],n})).sort((a,b)=>b.n-a.n);
+  // Fora da função oficial: a pessoa existe na lista oficial, mas nesta outra função não conta
+  // (ex.: ALEX DE MENDES BRITO como CLOSER — oficial é CONSULTOR). Não soma, não classifica.
+  const offRole=unmatchedList.filter(u=>officialByName.has(u.name)&&officialByName.get(u.name)!==u.role).map(u=>({...u,official:officialByName.get(u.name)}));
+  const removedList=unmatchedList.filter(u=>REMOVED_NAMES.has(u.name));
+  const offList=unmatchedList.filter(u=>!officialByName.has(u.name)&&!REMOVED_NAMES.has(u.name));
+  return {totalCasais,totalCancels,maxDate,people:records.length,unmatched:unmatchedList,offRole,removedList,offList,byRole:Object.fromEntries(['CAPTADOR','CONSULTOR','CLOSER'].map(r=>[r,records.filter(x=>x.role===r).length]))};
  }
  document.getElementById('resultsPreview').onclick=async()=>{
   try{status('Calculando…');const s=await compute();
-   status('Conferido: '+fmt2.format(s.totalCasais)+' casais somando as salas, base até '+s.maxDate.split('-').reverse().join('/')+', '+fmt2.format(s.totalCancels)+' contratos cancelados fora da pontuação, '+s.people+' profissionais do ranking ('+s.byRole.CAPTADOR+' captadores, '+s.byRole.CONSULTOR+' consultores, '+s.byRole.CLOSER+' closers).'+(s.unmatched.length?' ⚠️ '+s.unmatched.length+' nome(s) dos CSVs fora da lista oficial — ninguém foi apagado, confira abaixo: '+s.unmatched.map(u=>u.name+' ('+u.role+', '+u.n+'x)').join('; '):' Todos os nomes dos CSVs estão na lista oficial.'));
+   status('Conferido: '+fmt2.format(s.totalCasais)+' casais somando as salas, base até '+s.maxDate.split('-').reverse().join('/')+', '+fmt2.format(s.totalCancels)+' contratos cancelados fora da pontuação, '+s.people+' profissionais do ranking ('+s.byRole.CAPTADOR+' captadores, '+s.byRole.CONSULTOR+' consultores, '+s.byRole.CLOSER+' closers).'
+   +(s.offRole.length?' 👤 Fora da função oficial (não conta, não soma, não classifica): '+s.offRole.map(u=>u.name+' como '+u.role+' ('+u.n+'x; oficial: '+u.official+')').join('; ')+'.':'')
+   +(s.removedList.length?' 🚫 Removido da campanha (desligado, fora do ranking): '+s.removedList.map(u=>u.name+' ('+u.role+', '+u.n+'x)').join('; ')+'.':'')
+   +(s.offList.length?' ⚠️ '+s.offList.length+' nome(s) dos CSVs fora da lista oficial — ninguém foi apagado, confira: '+s.offList.map(u=>u.name+' ('+u.role+', '+u.n+'x)').join('; '):' Todos os demais nomes dos CSVs estão na lista oficial.'));
    document.getElementById('resultsPublish').disabled=false;document.getElementById('resultsDownload').disabled=false;
   }catch(e){status('Erro: '+e.message)}
  };

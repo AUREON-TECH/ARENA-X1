@@ -253,13 +253,18 @@ async function refresh(){
    if(!Array.isArray(m.records)||m.records.length===0)throw Error('Base de profissionais vazia.');
    const valid=m.records.filter(p=>['CAPTADOR','CONSULTOR','CLOSER'].includes(p.role));
    if(valid.length!==m.records.length)throw Error('A base contém funções inválidas.');
-   if(new Set(valid.map(p=>p.name)).size!==valid.length)throw Error('Há nomes duplicados na base.');
    // Removidos da campanha a pedido da gestão (não fazem mais parte da empresa).
    // MARCOS LEANDRO MUNIZ: desligado, removido em 20/12/2026 a pedido do Raphael.
    // Sai do ranking, pódio, Corrida pela BMW, cards e individual; o histórico
    // permanece nos arquivos de cálculo/conferência para auditoria.
    const REMOVED_PARTICIPANTS=new Set(['MARCOS LEANDRO MUNIZ']);
-   const activeRecords=valid.filter(p=>!REMOVED_PARTICIPANTS.has(norm(p.name)));
+   // Uma pessoa = UMA função oficial que conta (definida pela gestão em 20/12/2026).
+   // ALEX DE MENDES BRITO só conta como CONSULTOR; a entrada dele como closer
+   // não conta, não soma e não aparece na classificação (fica na Gestão como
+   // "fora da função oficial", para auditoria, sem apagar histórico).
+   const OFFICIAL_ROLE={'ALEX DE MENDES BRITO':'CONSULTOR'};
+   const activeRecords=valid.filter(p=>!REMOVED_PARTICIPANTS.has(norm(p.name))&&(!OFFICIAL_ROLE[norm(p.name)]||OFFICIAL_ROLE[norm(p.name)]===p.role));
+   if(new Set(activeRecords.map(p=>norm(p.name))).size!==activeRecords.length)throw Error('Há nomes duplicados na base.');
    // Usar exclusivamente o VGV ativo identificado no TSExplorer (vgv_net_est).
    // O campo historico vgv_gross contem vendas canceladas e nao pode gerar XP.
    people=activeRecords.map(p=>{
@@ -332,7 +337,7 @@ document.getElementById('saveBtn').onclick=save;document.getElementById('reloadB
 document.getElementById('installBtn').onclick=()=>{if(window.installPrompt){window.installPrompt.prompt();window.installPrompt=null}else alert('Android: Chrome → menu ⋮ → Instalar app. iPhone: Safari → Compartilhar → Adicionar à Tela de Início.')};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.installPrompt=e});
 menu();
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=69',{updateViaCache:'none'}).then(w=>w.update()).catch(()=>{}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=70',{updateViaCache:'none'}).then(w=>w.update()).catch(()=>{}));
 
 </script>
 <script>
@@ -359,7 +364,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 <script src='./result-social.js?v=social-refresh-v1'></script>
 <script src='./add-professional.js?v=add2'></script>
-<script src='./results-update.js?v=liq2'></script>
+<script src='./results-update.js?v=liq3'></script>
 <script src='./melhorias.js?v=mel1'></script>
 <script>document.addEventListener('click',function(e){var b=e.target.closest('.bmw-password-toggle');if(!b)return;var field=document.getElementById(b.dataset.target);if(!field)return;var visible=field.type==='password';field.type=visible?'text':'password';b.textContent=visible?'Ocultar':'Mostrar';b.setAttribute('aria-label',visible?'Ocultar senha':'Mostrar senha');b.setAttribute('aria-pressed',String(visible));});</script>
 </body>
