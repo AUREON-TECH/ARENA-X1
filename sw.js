@@ -1,5 +1,5 @@
-const CACHE='arena-x1-stable-v64';
-const SHELL=['./index.html','./manifest.webmanifest','./bmw-icon-192.png','./bmw-icon-512.png','./icon.svg','./bmw-x1-hero.webp','./arena_x1_hotel_bmw_banner.webp','./bonus-breakdown.js','./arena.js','./rules-cards.js','./auth-gate.js','./result-social.js','./add-professional.js'];
+const CACHE='arena-x1-stable-v65';
+const SHELL=['./index.html','./manifest.webmanifest','./bmw-icon-192.png','./bmw-icon-512.png','./icon.svg','./bmw-x1-hero.webp','./arena_x1_hotel_bmw_banner.webp','./bonus-breakdown.js','./arena.js','./rules-cards.js','./auth-gate.js','./result-social.js','./add-professional.js','./results-update.js'];
 const SCOPE=new URL(self.registration.scope);
 const INDEX_URL=new URL('./index.html',SCOPE).href;
 const SHELL_PATHS=new Set(SHELL.map(path=>new URL(path,SCOPE).pathname));
