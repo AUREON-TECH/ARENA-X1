@@ -28,18 +28,23 @@
  const fmt2=new Intl.NumberFormat('pt-BR');
 
  // Resumo de regras + declaração líquido de cancelamentos, visível no ranking
- const ranking=document.getElementById('ranking');
- if(ranking&&!document.getElementById('arenaRulesSummary')){
+ const rankingPanelEl=document.getElementById('ranking');
+ if(rankingPanelEl&&!document.getElementById('arenaRulesSummary')){
   const box=document.createElement('div');box.id='arenaRulesSummary';
   box.innerHTML='<h3>🏆 Campanha BMW X1 2012 · 01/07 a 31/12/2026</h3>'+
   '<p><b>Ranking líquido de cancelamentos:</b> venda cancelada <b>não pontua</b> — todo cancelamento é tirado da conta. Na aba individual, cada pessoa vê os próprios cancelamentos.</p>'+
   '<p><b>XP pelo VGV líquido:</b> captador 1.400 XP · consultoria 1.200 XP · closer 1.000 XP a cada R$ 1.000. Resultado da pessoa soma <b>todas as salas</b> (DREAMS HOUSE + ROMANTIC + SALA CAPITAL), sem duplicar casal.</p>'+
-  '<p><b>Bônus:</b> presença e pontualidade 50.000 XP/dia · meeting ministrado 50.000 XP · TOP do mês 600/400/200 mil XP · ticket/renda do mês 300/200/100 mil XP · captador: casais qualificados no mês (acima de 20 = 100 mil XP, subindo por faixa) · consultoria: eficiência no período com VGV líquido de pelo menos R$ 3 milhões · closer: entrada efetiva no fechamento.</p>';
+  '<p><b>Presença e pontualidade:</b> 50.000 XP por dia corrido desde a entrada/retorno na campanha; faltas e atrasos são descontados por Raphael ou Luis, com justificativa.</p>'+
+  '<p><b>TOP mensal por função:</b> 1º 600.000 · 2º 400.000 · 3º 200.000 XP (crédito automático de julho a outubro).</p>'+
+  '<p><b>Só captadores:</b> renda média mensal dos casais qualificados 300/200/100 mil XP · casais qualificados/mês, só a maior faixa: acima de 20 = 100 mil, 25 = 140 mil, 30 = 170 mil, 35 = 200 mil, 40 = 240 mil, 45 = 270 mil, 50 = 300 mil, 55 = 340 mil, 60 = 370 mil, 65 = 400 mil XP.</p>'+
+  '<p><b>Só consultores:</b> eficiência (vendas ÷ atendimentos), exige VGV líquido acumulado de pelo menos R$ 3 milhões, só a maior faixa: 20% = 600 mil até 60% ou mais = 2.400.000 XP.</p>'+
+  '<p><b>Só closers:</b> entrada efetiva, exige VGV líquido de pelo menos R$ 3 milhões e <b>só o Luis lança</b>: acima de 3% = 1.000.000 até acima de 10% = 2.400.000 XP, só a maior faixa.</p>'+
+  '<p><b>Não pontua:</b> meeting ministrado e ticket médio. <b>Equiparação:</b> só quem tem zero XP próprio recebe os pontos do último com XP positivo, sem alterar o VGV. Felipe: início provisório em 04/07/2026 até confirmar a admissão. <b>Apuração final em 31/12/2026</b>, com todos os cancelamentos excluídos e o ranking recalculado.</p>';
   const podium=document.getElementById('podium');
-  ranking.insertBefore(box,podium);
+  rankingPanelEl.insertBefore(box,podium);
   const race=document.createElement('div');race.id='arenaRace';
   race.innerHTML='<h3>🏁 Corrida pela BMW X1 — distância pro líder</h3><div id="arenaRaceRows"><p class="muted">Carregando…</p></div>';
-  ranking.insertBefore(race,podium.nextSibling);
+  rankingPanelEl.insertBefore(race,podium.nextSibling);
  }
  function drawRace(){
   const el=document.getElementById('arenaRaceRows');if(!el||typeof ranking!=='function'||!people.length)return;
@@ -49,6 +54,7 @@
  }
  const rankRows=document.getElementById('rankRows');
  if(rankRows)new MutationObserver(drawRace).observe(rankRows,{childList:true});
+ drawRace();setTimeout(drawRace,800);setTimeout(drawRace,2500);
 
  // Cancelamentos na aba individual
  function drawCancels(){
@@ -148,9 +154,12 @@
      ticket_avg:m.sales?Math.round(m.vgv_net_est/m.sales):0,
      suggested:{top:0,casais:p.role==='CAPTADOR'?(tiers.find(t=>m.q>t[0])?.[1]||0):0}};
    });
-   return {...p,months};
+   const netTotal=months.reduce((n,m)=>n+m.vgv_net_est,0);
+   const factor={CAPTADOR:1.4,CONSULTOR:1.2,CLOSER:1}[p.role]||1;
+   months.forEach(m=>{m.xp_base=Math.round(m.vgv_net_est*factor)});
+   return {...p,months,vgv_gross_total:Math.round(netTotal*100)/100,vgv_net_total:Math.round(netTotal*100)/100};
   });
-  for(const month of MONTHS.slice(0,5)){
+  for(const month of MONTHS.slice(0,4)){ // TOP automático: julho a outubro
    for(const role of Object.keys(field)){
     const cand=records.filter(p=>p.role===role).map(p=>({p,m:p.months.find(x=>x.month===month)})).filter(x=>x.m.vgv_net_est>0).sort((a,b)=>b.m.vgv_net_est-a.m.vgv_net_est);
     cand.slice(0,3).forEach((x,i)=>{x.m.suggested.top=[600000,400000,200000][i]});
