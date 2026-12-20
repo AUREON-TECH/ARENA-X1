@@ -135,7 +135,7 @@
    for(const role of Object.keys(field)){
     const name=norm(r[field[role]]);if(!name)continue;
     const person=byKey.get(role+'|'+name);if(!person){const uk=role+'|'+name;unmatched.set(uk,(unmatched.get(uk)||0)+1);continue}
-    const key=person.name+'|'+month;
+    const key=person.role+'|'+person.name+'|'+month;
     if(!agg.has(key))agg.set(key,{month,attend:0,q:0,sales:0,vgv_net_est:0,vgv_gross:0,cancels:0,cancel_vgv:0,cancel_rooms:{},rooms:{},renda_q_sum:0,renda_q_n:0});
     const m=agg.get(key);
     m.attend++;m.rooms[room]=(m.rooms[room]||0)+1;
@@ -146,7 +146,7 @@
   }
   const records=people.map(p=>{
    const months=MONTHS.map(month=>{
-    const m=agg.get(p.name+'|'+month)||{month,attend:0,q:0,sales:0,vgv_net_est:0,vgv_gross:0,cancels:0,cancel_vgv:0,cancel_rooms:{},rooms:{},renda_q_sum:0,renda_q_n:0};
+    const m=agg.get(p.role+'|'+p.name+'|'+month)||{month,attend:0,q:0,sales:0,vgv_net_est:0,vgv_gross:0,cancels:0,cancel_vgv:0,cancel_rooms:{},rooms:{},renda_q_sum:0,renda_q_n:0};
     return {month,attend:m.attend,q:m.q,sales:m.sales,
      vgv_net_est:Math.round(m.vgv_net_est*100)/100,vgv_gross:Math.round(m.vgv_gross*100)/100,
      cancels:m.cancels,cancel_vgv:Math.round(m.cancel_vgv*100)/100,cancel_rooms:m.cancel_rooms,rooms:m.rooms,
