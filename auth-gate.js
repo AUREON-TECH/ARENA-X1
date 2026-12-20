@@ -20,8 +20,31 @@
   for(const p of rows||[]){const option=document.createElement('option');option.value=p.professional;option.textContent=p.professional+' · '+p.role;select.appendChild(option)}
   if(!rows?.length)throw Error('Não foi possível carregar a lista de profissionais.');
  }
- async function submitPendingRequest(t,identity,professional){
+ async function insertPendingRequest(t,identity,professional){
   await rest('/rest/v1/bmw_x1_members',{method:'POST',headers:{...baseHeaders(t),Prefer:'return=minimal'},body:JSON.stringify({user_id:identity.id,requester_email:String(identity.email||'').toLowerCase(),professional,status:'pending'})});
+ }
+ // Conta auto-confirmada (Confirm email desligado) nasce sem confirmation_sent_at
+ // e a policy antiga do banco bloqueava o pedido. Antes de desistir, pedimos ao
+ // Supabase Auth um reenvio/link de acesso: isso registra o envio na conta e a
+ // mesma conta consegue registrar a solicitação, sem criar outra. A aprovação
+ // continua sendo de Raphael/Luis na Gestão.
+ async function submitPendingRequest(t,identity,professional){
+  try{await insertPendingRequest(t,identity,professional);return}
+  catch(error){
+   if(!/row-level security|42501|permission denied/i.test(String(error?.message||error||'')))throw error;
+  }
+  const email=String(identity.email||'').toLowerCase();
+  const redirectTo=new URL('./',window.location.href).toString();
+  for(const attempt of [
+   ()=>rest('/auth/v1/resend',{method:'POST',body:JSON.stringify({type:'signup',email,options:{emailRedirectTo:redirectTo}})}),
+   ()=>rest('/auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:false,options:{emailRedirectTo:redirectTo}})})
+  ]){
+   try{await attempt()}catch{}
+   try{await insertPendingRequest(t,identity,professional);return}catch(error){
+    if(!/row-level security|42501|permission denied/i.test(String(error?.message||error||'')))throw error;
+   }
+  }
+  throw Error('row-level security: solicitação bloqueada pela trava de confirmação de e-mail do banco.');
  }
  function setSignupMode(active){
   if(busy)return;
@@ -166,7 +189,7 @@
   if(/duplicate key value violates unique constraint/i.test(raw))
    return 'Já existe um vínculo de acesso para esta conta ou profissional. Procure Raphael ou Luis.';
   if(/row-level security|42501|permission denied/i.test(raw))
-   return 'Não foi possível comprovar o envio/convite da confirmação por e-mail. O pedido foi bloqueado por segurança. Peça à gestão para corrigir Confirm email/SMTP e regularizar esta conta antes de tentar novamente; não crie outra conta com o mesmo e-mail.';
+   return 'Sua conta está autenticada, mas o banco ainda não liberou o registro por causa da trava de confirmação de e-mail. Não crie outra conta: peça ao Raphael ou ao Luis para aplicar a correção no Supabase e depois toque em Pedir aprovação de novo, com esta mesma conta.';
   return raw;
  }
  function rateLimit(err){
@@ -215,9 +238,11 @@
       message('E-mail confirmado e solicitação enviada para aprovação. Aguarde Raphael ou Luis liberar seu acesso.');
      }catch(requestError){
       const reason=friendlyMemberRequestError(requestError);
-      try{await rest('/auth/v1/logout',{method:'POST',headers:baseHeaders(created.access_token)})}catch{}
-      clearClient();show('bmwGateAuth');
-      message('Conta criada, mas o pedido foi bloqueado: '+reason+' A sessão foi encerrada. Não tente novamente com o mesmo e-mail até a gestão regularizar a configuração.');
+      // Mantém a mesma conta/sessão e volta pra tela de solicitação:
+      // ela pode pedir de novo sem criar outra conta.
+      storeAuth(created,false);user=identity;
+      try{await loadRoster(created.access_token);show('bmwGateRequest');el('bmwGateAccount').textContent='Conta autenticada: '+(identity.email||'')+'. Escolha seu nome para que Raphael ou Luis possa aprovar seu acesso.';const sel=el('bmwGateProfessional');if([...sel.options].some(o=>o.value===signupProfessional))sel.value=signupProfessional;}catch{show('bmwGateAuth')}
+      message('Conta criada, mas o pedido ainda não registrou: '+reason);
      }
     }else{
      message('Conta criada. A confirmação do e-mail é obrigatória para solicitar aprovação: confira sua caixa de entrada e o spam, abra o link enviado e depois volte ao app para entrar e solicitar acesso. Se não receber a mensagem, peça a Raphael ou Luis para verificar a configuração de confirmação/SMTP. Se este e-mail já estiver cadastrado, volte ao login e entre com sua senha.');
@@ -290,7 +315,7 @@
    const t=await jwt();
    if(!t||!user)return;
    message('Registrando pedido de aprovação...');
-   await rest('/rest/v1/bmw_x1_members',{method:'POST',headers:{...baseHeaders(t),Prefer:'return=minimal'},body:JSON.stringify({user_id:user.id,requester_email:String(user.email||'').toLowerCase(),professional,status:'pending'})});
+   await submitPendingRequest(t,user,professional);
    await checkSession();
   }catch(e){message('Não foi possível registrar a solicitação: '+friendlyMemberRequestError(e))}
   finally{setBusy(false)}

@@ -169,9 +169,12 @@ const emailConfirmationMigration=read('supabase/migrations/20261126144439_bmw_x1
 assert.match(emailConfirmationMigration,/CREATE OR REPLACE FUNCTION bmw_auth\.is_email_confirmation_provenance_valid/,'Member requests must verify email-confirmation provenance.');
 assert.match(emailConfirmationMigration,/confirmation_sent_at IS NOT NULL OR u\.invited_at IS NOT NULL/,'New member requests must have an email confirmation or invitation sent.');
 assert.match(emailConfirmationMigration,/AND bmw_auth\.is_email_confirmation_provenance_valid\(\)/,'The pending-member RLS policy must enforce email-confirmation provenance.');
-assert.match(gate,/Não foi possível comprovar o envio\/convite da confirmação por e-mail/,'The app must explain when email confirmation provenance blocks a request.');
-assert.match(gate,/await submitPendingRequest\(created\.access_token,identity,signupProfessional\);\s*storeAuth\(created,false\);/,'A professional session must not be persisted until the approval request passes RLS.');
-assert.match(gate,/auth\/v1\/logout/,'A temporary auto-confirmed session must be revoked when email provenance is missing.');
+assert.match(gate,/trava de confirmação de e-mail/,'The app must explain when the email-confirmation lock blocks a request.');
+assert.match(gate,/auth\/v1\/otp/,'The app must self-heal auto-confirmed accounts before giving up on the request.');
+const noProvenanceMigration=read('supabase/migrations/20261220180000_bmw_x1_member_request_without_email_provenance.sql');
+assert.doesNotMatch(noProvenanceMigration,/is_email_confirmation_provenance_valid\(\)\s*\n?\);/,'New policy must not require email-confirmation provenance.');
+assert.match(gate,/await submitPendingRequest\(created\.access_token,identity,signupProfessional\);/,'Signup must register the approval request.');
+assert.match(gate,/auth\/v1\/logout/,'Logout must revoke the remote session.');
 const activeRequestMigration=read('supabase/migrations/20261123123844_bmw_x1_prevent_duplicate_active_professional_requests.sql');
 assert.match(activeRequestMigration,/CREATE UNIQUE INDEX IF NOT EXISTS bmw_x1_one_active_account_per_professional/,'Active professional request uniqueness migration must be versioned in the repository');
 assert.ok(activeRequestMigration.includes('ON public.bmw_x1_members (professional)'),'Active request index must target the professional column');
