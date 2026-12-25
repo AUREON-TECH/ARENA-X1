@@ -5,7 +5,8 @@
  section.id='newProfessionalManager';
  section.style.cssText='margin:17px 0;padding:14px;border:1px solid #405a78;border-radius:12px;background:#192b42';
  section.innerHTML='<details><summary style="cursor:pointer;font-weight:800;color:#f2cc83">➕ Novo profissional — equipe sem limite fixo</summary><p class="muted">Raphael e Luis podem incluir novos competidores. Eles aparecem no ranking após o cadastro e só acessam o aplicativo quando tiverem sua conta aprovada.</p><form id="bmwNewPersonForm" class="form-grid"><div class="field full"><label for="bmwNewPersonName">Nome completo</label><input id="bmwNewPersonName" maxlength="110" required placeholder="Nome completo"></div><div class="field"><label for="bmwNewPersonRole">Função</label><select id="bmwNewPersonRole"><option value="CAPTADOR">Captador</option><option value="CONSULTOR">Consultor</option><option value="CLOSER">Closer</option></select></div><div class="field"><label for="bmwNewPersonDate">Data de entrada</label><input id="bmwNewPersonDate" type="date" min="2026-01-01" required></div><div class="field full"><button class="btn primary" type="submit" id="bmwNewPersonSubmit">Cadastrar participante</button></div></form><p class="muted" id="bmwNewPersonStatus" role="status"></p></details>';
- management.insertBefore(section,management.querySelector('.form-grid'));
+ const formGrid=[...management.children].find(c=>c.classList&&c.classList.contains('form-grid'));
+ management.insertBefore(section,formGrid||null);
  const form=document.getElementById('bmwNewPersonForm');
  const dateField=document.getElementById('bmwNewPersonDate');
  const todayLocal=()=>{

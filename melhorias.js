@@ -49,7 +49,41 @@
     '.simulator{margin:22px 0 6px;border:1px solid #385471;border-radius:12px;padding:14px;background:#14243c}',
     '.simulator h2{margin-top:0}',
     '.sim-result{margin-top:12px;border:1px solid #d5a957;background:#302716;color:#ffe9bd;border-radius:10px;padding:12px;line-height:1.65;overflow-wrap:anywhere}',
-    '.sim-result:empty{display:none}'
+    '.sim-result:empty{display:none}',
+    '.mcard.eu{border-color:#d5a957;background:#2a2113}',
+    '.mobile-acoes{display:grid;gap:8px;margin:10px 0 4px}',
+    '.mobile-acoes button{min-height:48px;border:1px solid #d5a957;border-radius:12px;background:#302716;color:#ffe3a2;font-weight:800;font-size:15px;cursor:pointer}',
+    '.mobile-vazio{border:1px dashed #567090;border-radius:12px;padding:16px;color:#cfe0f7;line-height:1.6}',
+    '.mobile-vazio button{min-height:44px;margin-top:10px;border:1px solid #d5a957;border-radius:10px;background:#302716;color:#ffe3a2;font-weight:800;padding:10px 14px;cursor:pointer}',
+    '#meuRanking{border:1px solid #d5a957;border-radius:14px;background:linear-gradient(135deg,#2a2113,#162a44);padding:14px;margin:10px 0}',
+    '#meuRanking h3{margin:0 0 6px;font-size:16px;color:#ffe3a2}',
+    '#meuRanking p{margin:4px 0;color:#dbe7f7;font-size:14px;line-height:1.6}',
+    '#meuRanking .meu-pos{font-size:26px;font-weight:900;color:#f1c576}',
+    '#meuRanking select{width:100%;min-height:48px;margin-top:8px;font-size:16px}',
+    '#meuRanking .meu-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
+    '#meuRanking .meu-acoes button{min-height:44px;border:1px solid #d5a957;border-radius:10px;background:#302716;color:#ffe3a2;font-weight:800;padding:10px 14px;cursor:pointer}',
+    '#meuRanking .meu-delta{font-weight:800}',
+    '#meuRanking .meu-delta.sobe{color:#82d7b5}',
+    '#meuRanking .meu-delta.desce{color:#ffb59d}',
+    '#meuRanking .meu-barra{height:10px;border-radius:999px;background:#0e1c30;border:1px solid #385471;overflow:hidden;margin:8px 0 2px}',
+    '#meuRanking .meu-barra i{display:block;height:100%;background:linear-gradient(90deg,#b98a3e,#f1c576);border-radius:999px}',
+    '#meuRanking .meu-acoes a{display:inline-flex;align-items:center;min-height:44px;border:1px solid #2e7d5b;border-radius:10px;background:#123528;color:#b9f2d8;font-weight:800;padding:10px 14px;text-decoration:none}',
+    '#meuRanking .meu-confirma{color:#82d7b5;font-weight:800}',
+    '#meuRanking .meu-historico{color:#adbfda;font-size:13px}',
+    '#top3RetaFinal{border:1px solid #385471;border-radius:14px;background:#14243c;padding:14px;margin:10px 0}',
+    '#top3RetaFinal h3{margin:0 0 4px;font-size:16px;color:#ffe3a2}',
+    '#top3RetaFinal p{margin:4px 0;color:#dbe7f7;font-size:14px;line-height:1.6}',
+    '#top3RetaFinal .top3-linha{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:8px 10px;border-top:1px solid #2a3f5c;border-radius:8px}',
+    '#top3RetaFinal .top3-linha.eu{background:rgba(213,169,87,.16);outline:1px solid #d5a957}',
+    '#top3RetaFinal .top3-medalha{font-size:18px}',
+    '#top3RetaFinal .top3-nome{font-weight:800;overflow-wrap:anywhere}',
+    '#top3RetaFinal .top3-xp{margin-left:auto;font-weight:800;color:#f1c576;white-space:nowrap}',
+    '#top3RetaFinal .top3-gap{flex:1 1 100%;color:#adbfda;font-size:13px}',
+    '#buscaRankingResultado{color:#cfdff2;font-size:13px;margin:0 0 10px}',
+    '#buscaRankingResultado:empty{margin:0}',
+    '#limparBuscaRanking{min-height:44px;border:1px solid #567090;border-radius:10px;background:#1b2d45;color:#ffe3a2;font-weight:800;padding:10px 14px;cursor:pointer}',
+    '#rankRows tr.eu td{background:rgba(213,169,87,.18);font-weight:700}',
+    '@media(max-width:680px){#ranking .toolbar input{flex:1 1 100%;min-height:50px;font-size:16px}#ranking .toolbar select{flex:1 1 100%;min-height:48px;font-size:16px}}',
   ].join('\n');
   document.head.appendChild(css);
 
@@ -109,15 +143,59 @@
   var tableWrap = rankingSection ? rankingSection.querySelector('.table-wrap') : null;
   if (tableWrap && tableWrap.parentNode) tableWrap.parentNode.insertBefore(mobileBox, tableWrap);
 
+  var mostrarTodos = false;
+  var MEU_KEY = 'arena-meu-nome';
+  var ULTIMA_KEY = 'arena-ultima-pessoa';
+  function meuNome() { try { return localStorage.getItem(MEU_KEY) || ''; } catch (e) { return ''; } }
+  function filtroAtivo() {
+    var s = el('search'), r = el('roleFilter');
+    return !!((s && s.value.trim()) || (r && r.value));
+  }
+  function xpDaLinha(row) {
+    var c = row.querySelectorAll('td');
+    var n = parseInt(String(c[10] ? c[10].textContent : '').replace(/[^0-9-]/g, ''), 10);
+    return isNaN(n) ? 0 : n;
+  }
+  // Lista completa sem filtro (pra minha posicao nao sumir quando busca filtra)
+  function rankingCompleto() {
+    try {
+      if (typeof ranking === 'function' && typeof people !== 'undefined' && people.length) {
+        return ranking().map(function (p, i) {
+          return { pos: i + 1, name: p.name, role: p.role,
+                   xp: (typeof approvalsAvailable !== 'undefined' && approvalsAvailable && typeof xp === 'function') ? xp(p) : baseXP(p) };
+        });
+      }
+    } catch (e) { /* cai pra leitura da tabela */ }
+    return Array.prototype.map.call(document.querySelectorAll('#rankRows tr.clickrow'), function (row) {
+      var c = row.querySelectorAll('td');
+      return { pos: parseInt(c[0].textContent, 10) || 0, name: row.dataset.person || c[2].textContent.trim(),
+               role: c[1].textContent.trim(), xp: xpDaLinha(row) };
+    });
+  }
+
   function updateMobileCards() {
     var rows = document.querySelectorAll('#rankRows tr.clickrow');
-    if (!rows.length) { mobileBox.innerHTML = ''; return; }
-    var html = '<p class="mobile-note">Top 10 no celular — toque num card para ver o resultado individual. Tabela completa no computador.</p>';
-    Array.prototype.slice.call(rows, 0, 10).forEach(function (row) {
+    var busca = el('search');
+    if (!rows.length) {
+      mobileBox.innerHTML = (busca && busca.value.trim())
+        ? '<div class="mobile-vazio">Ninguém encontrado com esse nome no ranking.' +
+          '<br><button type="button" id="limparBuscaMobile">✕ Limpar busca e ver todos</button></div>'
+        : '';
+      var lb = el('limparBuscaMobile');
+      if (lb) lb.addEventListener('click', limparBusca);
+      atualizarBuscaResultado(0);
+      return;
+    }
+    var filtrando = filtroAtivo();
+    var limite = (filtrando || mostrarTodos) ? rows.length : Math.min(10, rows.length);
+    var html = '<p class="mobile-note">' + (filtrando
+      ? rows.length + ' encontrado(s) — toque num card para ver o resultado individual.'
+      : 'Mostrando ' + limite + ' de ' + rows.length + ' no celular — toque num card para ver o resultado individual.') + '</p>';
+    Array.prototype.slice.call(rows, 0, limite).forEach(function (row) {
       var c = row.querySelectorAll('td');
       if (c.length < 11) return;
       var t = function (i) { return c[i].textContent.trim(); };
-      html += '<button type="button" class="mcard" data-mobile-person="' + escHtml(row.dataset.person || t(2)) + '">' +
+      html += '<button type="button" class="mcard' + ((row.dataset.person || t(2)) === meuNome() ? ' eu' : '') + '" data-mobile-person="' + escHtml(row.dataset.person || t(2)) + '">' +
         '<span class="mcard-top"><span class="mcard-pos">' + escHtml(t(0)) + '</span>' +
         '<span class="mcard-xp">' + escHtml(t(10)) + '</span></span>' +
         '<span class="mcard-name">' + escHtml(t(2)) + '</span>' +
@@ -129,7 +207,15 @@
         '<span>Pontualidade<b>' + escHtml(t(7)) + '</b></span>' +
         '</span></button>';
     });
+    if (!filtrando && rows.length > 10) {
+      html += '<div class="mobile-acoes"><button type="button" id="verTodosRanking">' +
+        (mostrarTodos ? 'Mostrar só o top 10' : '👀 Ver todos os ' + rows.length + ' do ranking') + '</button></div>';
+    }
     mobileBox.innerHTML = html;
+    var vt = el('verTodosRanking');
+    if (vt) vt.addEventListener('click', function () { mostrarTodos = !mostrarTodos; updateMobileCards(); });
+    atualizarBuscaResultado(rows.length);
+    atualizarMeuRanking();
     mobileBox.querySelectorAll('[data-mobile-person]').forEach(function (card) {
       card.addEventListener('click', function () {
         var name = card.getAttribute('data-mobile-person');
@@ -138,6 +224,262 @@
       });
     });
   }
+
+  /* ---------- 2b) Busca com limpar + minha posicao + lembrar pessoa ---------- */
+  var toolbarRanking = rankingSection ? rankingSection.querySelector('.toolbar') : null;
+  var limparBtn = document.createElement('button');
+  limparBtn.type = 'button'; limparBtn.id = 'limparBuscaRanking'; limparBtn.textContent = '✕ Limpar';
+  limparBtn.hidden = true;
+  if (toolbarRanking) toolbarRanking.appendChild(limparBtn);
+  var buscaResultado = document.createElement('p');
+  buscaResultado.id = 'buscaRankingResultado'; buscaResultado.setAttribute('aria-live', 'polite');
+  if (toolbarRanking && toolbarRanking.parentNode) toolbarRanking.parentNode.insertBefore(buscaResultado, toolbarRanking.nextSibling);
+  function limparBusca() {
+    var s = el('search'), r = el('roleFilter');
+    if (s) s.value = '';
+    if (r) r.value = '';
+    mostrarTodos = false;
+    if (s) s.dispatchEvent(new Event('input', { bubbles: true }));
+    if (r) r.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  limparBtn.addEventListener('click', limparBusca);
+  function atualizarBuscaResultado(n) {
+    var s = el('search'), r = el('roleFilter');
+    var ativo = filtroAtivo();
+    limparBtn.hidden = !ativo;
+    if (!ativo) { buscaResultado.textContent = ''; return; }
+    var termo = s && s.value.trim() ? ' para "' + s.value.trim() + '"' : '';
+    buscaResultado.textContent = n === 0
+      ? 'Ninguém encontrado' + termo + '. Confira a escrita ou limpe a busca.'
+      : n + ' profissional(is) encontrado(s)' + termo + ' — a posição mostrada é a do ranking geral.';
+  }
+
+  var meuBox = document.createElement('div');
+  meuBox.id = 'meuRanking';
+  // Volta 2: posicao da ultima visita neste aparelho + compartilhar.
+  // O delta e calculado uma vez por abertura (e por troca de nome), depois
+  // o retrato atual vira a referencia da proxima visita.
+  var SNAP_KEY = 'arena-meu-snapshot';
+  var deltaCache = {};
+  function deltaDesdeUltimaVisita(eu, total) {
+    if (deltaCache[eu.name]) return deltaCache[eu.name];
+    var anterior = null;
+    try { anterior = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (e) {}
+    var html = '';
+    if (anterior && anterior.name === eu.name && anterior.pos) {
+      var dPos = anterior.pos - eu.pos;
+      var dXp = eu.xp - (anterior.xp || 0);
+      if (dPos > 0) html = '<p class="meu-delta sobe">📈 Você subiu ' + dPos + (dPos === 1 ? ' posição' : ' posições') +
+        ' desde sua última visita neste aparelho (era ' + anterior.pos + 'º' +
+        (dXp ? ', ' + (dXp > 0 ? '+' : '') + numFmt(dXp) + ' XP' : '') + ').</p>';
+      else if (dPos < 0) html = '<p class="meu-delta desce">📉 Você desceu ' + Math.abs(dPos) + (dPos === -1 ? ' posição' : ' posições') +
+        ' desde sua última visita neste aparelho (era ' + anterior.pos + 'º). Bora recuperar!</p>';
+      else if (dXp !== 0) html = '<p class="meu-delta">Você manteve o ' + eu.pos + 'º lugar desde sua última visita neste aparelho (' +
+        (dXp > 0 ? '+' : '') + numFmt(dXp) + ' XP).</p>';
+    }
+    deltaCache[eu.name] = html;
+    try {
+      localStorage.setItem(SNAP_KEY, JSON.stringify({ name: eu.name, pos: eu.pos, xp: eu.xp, total: total, em: Date.now() }));
+    } catch (e) {}
+    return html;
+  }
+
+  // Volta 3: trajetoria das ultimas visitas neste aparelho (so posicao/XP/data).
+  var HIST_KEY = 'arena-meu-historico';
+  var historicoCache = {};
+  function rotuloDia(em) {
+    var d = new Date(em), hoje = new Date();
+    var mesmoDia = d.getFullYear() === hoje.getFullYear() && d.getMonth() === hoje.getMonth() && d.getDate() === hoje.getDate();
+    if (mesmoDia) return 'hoje';
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
+  }
+  function historicoHtml(eu) {
+    if (historicoCache[eu.name]) return historicoCache[eu.name];
+    var pontos = [];
+    try {
+      var guardado = JSON.parse(localStorage.getItem(HIST_KEY) || 'null');
+      if (guardado && guardado.name === eu.name && Array.isArray(guardado.pontos)) pontos = guardado.pontos;
+    } catch (e) {}
+    if (!pontos.length) {
+      try {
+        var snap = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+        if (snap && snap.name === eu.name && snap.pos && (snap.pos !== eu.pos || snap.xp !== eu.xp)) {
+          pontos = [{ pos: snap.pos, xp: snap.xp || 0, em: snap.em || Date.now() }];
+        }
+      } catch (e) {}
+    }
+    var ultimo = pontos[pontos.length - 1];
+    if (!ultimo || ultimo.pos !== eu.pos || ultimo.xp !== eu.xp || rotuloDia(ultimo.em) !== 'hoje') {
+      pontos.push({ pos: eu.pos, xp: eu.xp, em: Date.now() });
+    }
+    pontos = pontos.slice(-6);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify({ name: eu.name, pontos: pontos })); } catch (e) {}
+    var html;
+    if (pontos.length < 2) {
+      html = '<p class="meu-historico">🛤️ Guardamos sua posição de hoje neste aparelho — na próxima visita, sua trajetória aparece aqui.</p>';
+    } else {
+      var melhor = Math.min.apply(null, pontos.map(function (p) { return p.pos; }));
+      html = '<p class="meu-historico">🛤️ Suas visitas neste aparelho: ' +
+        pontos.map(function (p) { return p.pos + 'º (' + rotuloDia(p.em) + ')'; }).join(' → ') +
+        ' · melhor posição: ' + melhor + 'º.</p>';
+    }
+    historicoCache[eu.name] = html;
+    return html;
+  }
+  // Volta 3: reta final do top 3 com as distancias (mesmos numeros do ranking).
+  var top3Box = document.createElement('div');
+  top3Box.id = 'top3RetaFinal';
+  function atualizarTop3(lista) {
+    if (!lista || lista.length < 2) { top3Box.innerHTML = ''; top3Box.hidden = true; return; }
+    top3Box.hidden = false;
+    var medalhas = ['🥇', '🥈', '🥉'];
+    var lider = lista[0];
+    var linhas = lista.slice(0, 3).map(function (p, i) {
+      var gap;
+      if (i === 0) gap = 'Liderando a corrida pela BMW X1.';
+      else if (i === 1) gap = 'Faltam ' + numFmt(Math.max(0, lider.xp - p.xp)) + ' XP pra tomar a liderança (' +
+        (lider.xp > 0 ? Math.round(p.xp / lider.xp * 100) : 100) + '% do XP do líder).';
+      else gap = 'Faltam ' + numFmt(Math.max(0, lista[1].xp - p.xp)) + ' XP pro 2º e ' +
+        numFmt(Math.max(0, lider.xp - p.xp)) + ' XP pro líder.';
+      return '<div class="top3-linha' + (p.name === meuNome() ? ' eu' : '') + '">' +
+        '<span class="top3-medalha">' + medalhas[i] + '</span>' +
+        '<span class="top3-nome">' + escHtml(p.name) + '</span>' +
+        '<span>' + escHtml(p.role) + '</span>' +
+        '<span class="top3-xp">' + numFmt(p.xp) + ' XP</span>' +
+        '<span class="top3-gap">' + gap + '</span></div>';
+    }).join('');
+    top3Box.innerHTML = '<h3>🏁 Reta final — top 3</h3><p>' + diasAteApuracao() +
+      ' Quem está no pódio e quanto falta pra virar o jogo:</p>' + linhas;
+  }
+  function diasAteApuracao() {
+    var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    var fim = new Date(2026, 11, 31);
+    var dias = Math.round((fim - hoje) / 86400000);
+    if (dias > 1) return 'Faltam ' + dias + ' dias pra apuração final (31/12/2026).';
+    if (dias === 1) return 'Amanhã é a apuração final (31/12/2026)!';
+    if (dias === 0) return 'Hoje é a apuração final (31/12/2026)!';
+    return 'Apuração final foi em 31/12/2026.';
+  }
+  function copiarTexto(texto, botao, rotulo) {
+    var confirma = function () {
+      botao.textContent = '✅ Copiado!';
+      setTimeout(function () { botao.textContent = rotulo; }, 2500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(confirma).catch(function () { copiarFallback(texto); confirma(); });
+    } else { copiarFallback(texto); confirma(); }
+  }
+  function copiarFallback(texto) {
+    var ta = document.createElement('textarea');
+    ta.value = texto; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+  }
+  if (rankingSection && toolbarRanking) {
+    rankingSection.insertBefore(meuBox, toolbarRanking);
+    rankingSection.insertBefore(top3Box, toolbarRanking);
+  }
+  function atualizarMeuRanking() {
+    var lista = rankingCompleto();
+    atualizarTop3(lista);
+    if (!lista.length) { meuBox.innerHTML = ''; return; }
+    var nome = meuNome();
+    var eu = null, idx = -1;
+    lista.forEach(function (p, i) { if (p.name === nome) { eu = p; idx = i; } });
+    var opcoes = '<option value="">⭐ Quem é você? Toque e escolha seu nome</option>' + lista.slice().sort(function (a, b) {
+      return a.name.localeCompare(b.name);
+    }).map(function (p) {
+      return '<option value="' + escHtml(p.name) + '"' + (p.name === nome ? ' selected' : '') + '>' + escHtml(p.name) + ' · ' + escHtml(p.role) + '</option>';
+    }).join('');
+    if (!eu) {
+      meuBox.innerHTML = '<h3>⭐ Minha posição na corrida</h3>' +
+        '<p>Escolha seu nome uma vez e a ARENA X lembra neste aparelho: sua posição, seu XP e quanto falta pra passar quem está na frente.</p>' +
+        '<select id="meuNomeSelect" aria-label="Quem é você no ranking">' + opcoes + '</select>';
+    } else {
+      var lider = lista[0], acima = idx > 0 ? lista[idx - 1] : null;
+      var faltaAcima = acima ? Math.max(0, acima.xp - eu.xp) : 0;
+      var faltaLider = Math.max(0, lider.xp - eu.xp);
+      var pctLider = lider.xp > 0 ? Math.min(100, Math.round(eu.xp / lider.xp * 100)) : 100;
+      var textoCompartilhar = '🏆 ARENA X — corrida pela BMW X1\n' +
+        'Estou em ' + eu.pos + 'º de ' + lista.length + ' (' + eu.role + ') com ' + numFmt(eu.xp) + ' XP.' +
+        (idx === 0 ? '\n👑 Liderando a corrida!' :
+          '\nFaltam ' + numFmt(faltaAcima) + ' XP pra passar o ' + acima.pos + 'º' +
+          (idx > 1 ? ' e ' + numFmt(faltaLider) + ' XP pra alcançar o líder.' : '.')) +
+        '\n' + diasAteApuracao();
+      var histHtml = historicoHtml(eu);
+      var deltaHtml = deltaDesdeUltimaVisita(eu, lista.length);
+      meuBox.innerHTML = '<h3>⭐ Minha posição — ' + escHtml(eu.name) + '</h3>' +
+        '<p><span class="meu-pos">' + eu.pos + 'º</span> de ' + lista.length + ' · ' + escHtml(eu.role) + ' · <b>' + numFmt(eu.xp) + ' XP</b></p>' +
+        deltaHtml + histHtml +
+        (idx === 0
+          ? '<p>👑 Você está liderando a corrida pela BMW X1. Segura essa posição! ' + diasAteApuracao() + '</p>'
+          : '<p>Faltam <b>' + numFmt(faltaAcima) + ' XP</b> pra passar ' + escHtml(acima.name) + ' (' + acima.pos + 'º)' +
+            (idx > 1 ? ' e <b>' + numFmt(faltaLider) + ' XP</b> pra alcançar o líder ' + escHtml(lider.name) + '.' : '.') + '</p>' +
+            '<div class="meu-barra" role="img" aria-label="Você tem ' + pctLider + '% do XP do líder"><i style="width:' + pctLider + '%"></i></div>' +
+            '<p>Você tem <b>' + pctLider + '%</b> do XP do líder. ' + diasAteApuracao() + '</p>') +
+        '<div class="meu-acoes"><button type="button" id="verMeuResultado">👤 Ver meu resultado</button>' +
+        '<button type="button" id="copiarMinhaPosicao">📋 Copiar minha posição</button>' +
+        '<a id="whatsMinhaPosicao" target="_blank" rel="noopener" href="https://wa.me/?text=' +
+        encodeURIComponent(textoCompartilhar) + '">💬 WhatsApp</a>' +
+        '<button type="button" id="trocarMeuNome">Trocar nome</button></div>' +
+        '<select id="meuNomeSelect" aria-label="Quem é você no ranking" hidden>' + opcoes + '</select>';
+      var vm = el('verMeuResultado');
+      if (vm) vm.addEventListener('click', function () {
+        var sel = el('personSelect');
+        if (sel) { sel.value = eu.name; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        var tab = document.querySelector('[data-tab="professional"]');
+        if (tab) tab.click();
+      });
+      var tm = el('trocarMeuNome');
+      if (tm) tm.addEventListener('click', function () {
+        var s2 = el('meuNomeSelect'); if (s2) { s2.hidden = false; s2.focus(); }
+      });
+      var cp = el('copiarMinhaPosicao');
+      if (cp) cp.addEventListener('click', function () {
+        copiarTexto(textoCompartilhar, cp, '📋 Copiar minha posição');
+      });
+    }
+    var sel2 = el('meuNomeSelect');
+    if (sel2) sel2.addEventListener('change', function () {
+      try { sel2.value ? localStorage.setItem(MEU_KEY, sel2.value) : localStorage.removeItem(MEU_KEY); } catch (e) {}
+      destacarEu(); updateMobileCards();
+    });
+    destacarEu();
+  }
+  function destacarEu() {
+    var nome = meuNome();
+    document.querySelectorAll('#rankRows tr.clickrow').forEach(function (row) {
+      row.classList.toggle('eu', !!nome && row.dataset.person === nome);
+    });
+  }
+  // Individual lembra a ultima pessoa vista neste aparelho
+  var personSelect = el('personSelect');
+  if (personSelect) {
+    personSelect.addEventListener('change', function () {
+      try { if (personSelect.value) localStorage.setItem(ULTIMA_KEY, personSelect.value); } catch (e) {}
+    });
+    var restaurar = function () {
+      try {
+        var ultima = localStorage.getItem(ULTIMA_KEY);
+        if (ultima && personSelect.value !== ultima &&
+            Array.prototype.some.call(personSelect.options, function (o) { return o.value === ultima; })) {
+          personSelect.value = ultima;
+          personSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      } catch (e) {}
+    };
+    new MutationObserver(restaurar).observe(personSelect, { childList: true });
+    setTimeout(restaurar, 1200);
+  }
+  document.addEventListener('click', function (e) {
+    var alvo = e.target.closest ? e.target.closest('[data-person],[data-mobile-person]') : null;
+    var nome = alvo && (alvo.getAttribute('data-person') || alvo.getAttribute('data-mobile-person'));
+    if (nome) { try { localStorage.setItem(ULTIMA_KEY, nome); } catch (err) {} }
+  }, true);
+  // Quando a tabela muda (busca/filtro/atualizar), meu card acompanha
+  var rankRowsEl = el('rankRows');
+  if (rankRowsEl) new MutationObserver(function () { atualizarMeuRanking(); }).observe(rankRowsEl, { childList: true });
 
   /* ---------- 3) Checklist de fechamento 31/12 ---------- */
   function loadChecks() {

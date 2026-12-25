@@ -1,4 +1,4 @@
-const CACHE='arena-x1-stable-v74';
+const CACHE='arena-x-stable-v77';
 const SHELL=['./index.html','./manifest.webmanifest','./bmw-icon-192.png','./bmw-icon-512.png','./icon.svg','./bmw-x1-hero.webp','./arena_x1_hotel_bmw_banner.webp','./bonus-breakdown.js','./arena.js','./rules-cards.js','./auth-gate.js','./result-social.js','./add-professional.js','./results-update.js','./melhorias.js'];
 const SCOPE=new URL(self.registration.scope);
 const INDEX_URL=new URL('./index.html',SCOPE).href;
@@ -11,7 +11,7 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
  event.waitUntil((async()=>{
   const keys=await caches.keys();
-  await Promise.all(keys.filter(key=>key.startsWith('arena-x1-')&&key!==CACHE).map(key=>caches.delete(key)));
+  await Promise.all(keys.filter(key=>(key.startsWith('arena-x1-')||key.startsWith('arena-x-stable-'))&&key!==CACHE).map(key=>caches.delete(key)));
   await self.clients.claim();
  })());
 });

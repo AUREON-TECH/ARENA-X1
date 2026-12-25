@@ -81,7 +81,9 @@
  '<div class="form-grid"><div class="field full"><label for="resultsFiles">Arquivos CSV das salas</label><input id="resultsFiles" type="file" accept=".csv" multiple></div></div>'+
  '<div class="toolbar"><button class="btn" type="button" id="resultsPreview">Conferir cálculo</button><button class="btn primary" type="button" id="resultsPublish" disabled>Publicar resultados</button><button class="btn" type="button" id="resultsDownload" disabled>Baixar base calculada</button></div>'+
  '<p class="muted" id="resultsStatus" role="status"></p></details>';
- management.insertBefore(section,management.querySelector('.form-grid'));
+ // .form-grid direto da Gestao (o primeiro da tela pode estar aninhado noutro bloco e quebrava o insertBefore, derrubando importador e painel)
+ const formGrid=[...management.children].find(c=>c.classList&&c.classList.contains('form-grid'));
+ management.insertBefore(section,formGrid||null);
  // Painel Gestão: função oficial única por pessoa (auditoria, sem apagar histórico)
  const rolePanel=document.createElement('section');rolePanel.id='officialRolePanel';
  rolePanel.style.cssText='margin:17px 0;padding:14px;border:1px solid #8a6d2f;border-radius:12px;background:#17130a;color:#f5ead2';
