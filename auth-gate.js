@@ -224,8 +224,9 @@
     el('bmwGatePassword').value='';el('bmwGateConfirm').value='';
     signupMode=false;setBusy(false);setSignupMode(false);
     if(created?.access_token&&created?.refresh_token){
+     let identity=null;
      try{
-      const identity=await rest('/auth/v1/user',{headers:baseHeaders(created.access_token)});
+      identity=await rest('/auth/v1/user',{headers:baseHeaders(created.access_token)});
       if(!identity?.id)throw Error('Identidade não confirmada.');
       if(String(identity.email||'').toLowerCase()==='alexandredamasn@gmail.com'){
        storeAuth(created,false);
@@ -241,7 +242,7 @@
       // Mantém a mesma conta/sessão e volta pra tela de solicitação:
       // ela pode pedir de novo sem criar outra conta.
       storeAuth(created,false);user=identity;
-      try{await loadRoster(created.access_token);show('bmwGateRequest');el('bmwGateAccount').textContent='Conta autenticada: '+(identity.email||'')+'. Escolha seu nome para que Raphael ou Luis possa aprovar seu acesso.';const sel=el('bmwGateProfessional');if([...sel.options].some(o=>o.value===signupProfessional))sel.value=signupProfessional;}catch{show('bmwGateAuth')}
+      try{await loadRoster(created.access_token);show('bmwGateRequest');el('bmwGateAccount').textContent='Conta autenticada: '+(identity?.email||email)+'. Escolha seu nome para que Raphael ou Luis possa aprovar seu acesso.';const sel=el('bmwGateProfessional');if([...sel.options].some(o=>o.value===signupProfessional))sel.value=signupProfessional;}catch{show('bmwGateAuth')}
       message('Conta criada, mas o pedido ainda não registrou: '+reason);
      }
     }else{
