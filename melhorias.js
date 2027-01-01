@@ -79,6 +79,18 @@
     '#top3RetaFinal .top3-nome{font-weight:800;overflow-wrap:anywhere}',
     '#top3RetaFinal .top3-xp{margin-left:auto;font-weight:800;color:#f1c576;white-space:nowrap}',
     '#top3RetaFinal .top3-gap{flex:1 1 100%;color:#adbfda;font-size:13px}',
+    '#top3RetaFinal .top3-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
+    '#top3RetaFinal .top3-acoes button{min-height:44px;border:1px solid #d5a957;border-radius:10px;background:#302716;color:#ffe3a2;font-weight:800;padding:10px 14px;cursor:pointer}',
+    '#top3RetaFinal .top3-acoes a{display:inline-flex;align-items:center;min-height:44px;border:1px solid #2e7d5b;border-radius:10px;background:#123528;color:#b9f2d8;font-weight:800;padding:10px 14px;text-decoration:none}',
+    '#meuRanking .meu-ritmo{color:#ffe3a2;font-weight:700}',
+    '#meuRanking .meu-defesa{color:#ffb59d;font-weight:700}',
+    '#meuRanking .meu-vgv{color:#82d7b5;font-weight:700}',
+    '#meuRanking .meu-venda-dia{color:#f1c576;font-weight:700}',
+    '#meuRanking .meu-desde-visita{font-weight:700}',
+    '#meuRanking .meu-desde-visita.acima{color:#82d7b5}',
+    '#meuRanking .meu-desde-visita.abaixo{color:#ffb59d}',
+    '#meuRanking .meu-desde-visita.neutro{color:#ffe3a2}',
+    '#top3RetaFinal .top3-pressao{color:#ffb59d;font-weight:700}',
     '#buscaRankingResultado{color:#cfdff2;font-size:13px;margin:0 0 10px}',
     '#buscaRankingResultado:empty{margin:0}',
     '#limparBuscaRanking{min-height:44px;border:1px solid #567090;border-radius:10px;background:#1b2d45;color:#ffe3a2;font-weight:800;padding:10px 14px;cursor:pointer}',
@@ -131,7 +143,9 @@
       html += '<span class="stamp stamp-warn">⚠️ Base anterior à mais recente preparada (' +
         brDate(LATEST_PREPARED) + ')</span><small>A base nova entra pelo import do gestor em Gestão → Atualizar resultados.</small>';
     } else {
-      html += '<small>Ranking provisório até a apuração final de 31/12/2026.</small>';
+      html += posApuracao()
+        ? '<small>Regulamento encerrado em 31/12/2026 — apuração final pendente (import do gestor, funções oficiais e homologação); sem campeão declarado.</small>'
+        : '<small>Ranking provisório até a apuração final de 31/12/2026.</small>';
     }
     stampBox.innerHTML = html;
   }
@@ -257,31 +271,109 @@
   var meuBox = document.createElement('div');
   meuBox.id = 'meuRanking';
   // Volta 2: posicao da ultima visita neste aparelho + compartilhar.
-  // O delta e calculado uma vez por abertura (e por troca de nome), depois
-  // o retrato atual vira a referencia da proxima visita.
+  // Volta 8: retrato POR PESSOA neste aparelho (trocar de nome nao mistura)
+  // e comparacao do ganho desde a ultima visita com o ritmo necessario
+  // ate 31/12 (mesma conta do ritmoDia: falta pra quem esta na frente
+  // dividida pelos dias de corrida contando hoje).
+  // Desenho do retrato: cada pessoa tem "ref" (referencia congelada da
+  // comparacao) e "ultimo" (ultimo retrato visto). Ao abrir, se o ultimo
+  // retrato tem 3h ou mais, ele vira a referencia; recarregar minutos
+  // depois mantem a mesma comparacao (nao apaga), e o retrato de agora
+  // fica guardado como "ultimo" pra virar referencia na visita seguinte.
+  // Nada sai do aparelho; a linha entra no texto copiado/WhatsApp.
   var SNAP_KEY = 'arena-meu-snapshot';
-  var deltaCache = {};
-  function deltaDesdeUltimaVisita(eu, total) {
-    if (deltaCache[eu.name]) return deltaCache[eu.name];
-    var anterior = null;
-    try { anterior = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (e) {}
-    var html = '';
-    if (anterior && anterior.name === eu.name && anterior.pos) {
-      var dPos = anterior.pos - eu.pos;
-      var dXp = eu.xp - (anterior.xp || 0);
-      if (dPos > 0) html = '<p class="meu-delta sobe">📈 Você subiu ' + dPos + (dPos === 1 ? ' posição' : ' posições') +
-        ' desde sua última visita neste aparelho (era ' + anterior.pos + 'º' +
-        (dXp ? ', ' + (dXp > 0 ? '+' : '') + numFmt(dXp) + ' XP' : '') + ').</p>';
-      else if (dPos < 0) html = '<p class="meu-delta desce">📉 Você desceu ' + Math.abs(dPos) + (dPos === -1 ? ' posição' : ' posições') +
-        ' desde sua última visita neste aparelho (era ' + anterior.pos + 'º). Bora recuperar!</p>';
-      else if (dXp !== 0) html = '<p class="meu-delta">Você manteve o ' + eu.pos + 'º lugar desde sua última visita neste aparelho (' +
-        (dXp > 0 ? '+' : '') + numFmt(dXp) + ' XP).</p>';
+  var RETRATOS_KEY = 'arena-meus-retratos-v8';
+  var desdeCache = {};
+  function dataHoraCurta(em) {
+    var d = new Date(em);
+    var dd = ('0' + d.getDate()).slice(-2), mm = ('0' + (d.getMonth() + 1)).slice(-2);
+    var hh = ('0' + d.getHours()).slice(-2), mi = ('0' + d.getMinutes()).slice(-2);
+    return dd + '/' + mm + ' ' + hh + ':' + mi;
+  }
+  function haQuanto(em, agora) {
+    var horas = (agora - em) / 3600000;
+    if (horas < 24) {
+      var h = Math.max(1, Math.round(horas));
+      return 'há ' + h + (h === 1 ? ' hora' : ' horas');
     }
-    deltaCache[eu.name] = html;
+    var dias = horas / 24;
+    var txt = dias.toFixed(1).replace('.', ',').replace(',0', '');
+    return 'há ' + txt + (dias < 1.5 ? ' dia' : ' dias');
+  }
+  function desdeUltimaVisita(eu, total, faltaAcima, idx) {
+    if (desdeCache[eu.name]) return desdeCache[eu.name];
+    var agora = Date.now();
+    var retratos = {};
+    try { retratos = JSON.parse(localStorage.getItem(RETRATOS_KEY) || '{}') || {}; } catch (e) {}
+    var rec = retratos[eu.name] || null;
+    if (!rec) {
+      // Aproveita o retrato unico das voltas anteriores, se for da pessoa.
+      try {
+        var legado = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+        if (legado && legado.name === eu.name && legado.pos) {
+          rec = { ref: null, ultimo: { pos: legado.pos, xp: legado.xp || 0, em: legado.em || agora } };
+        }
+      } catch (e) {}
+    }
+    if (rec && rec.ultimo && agora - rec.ultimo.em >= 3 * 3600000) rec.ref = rec.ultimo;
+    var ref = rec && rec.ref && rec.ref.em < agora ? rec.ref : null;
+    if (!rec) rec = { ref: null, ultimo: null };
+    rec.ultimo = { pos: eu.pos, xp: eu.xp, em: agora };
+    retratos[eu.name] = rec;
+    try { localStorage.setItem(RETRATOS_KEY, JSON.stringify(retratos)); } catch (e) {}
     try {
-      localStorage.setItem(SNAP_KEY, JSON.stringify({ name: eu.name, pos: eu.pos, xp: eu.xp, total: total, em: Date.now() }));
+      localStorage.setItem(SNAP_KEY, JSON.stringify({ name: eu.name, pos: eu.pos, xp: eu.xp, total: total, em: agora }));
     } catch (e) {}
-    return html;
+    var dias = diasDeCorrida();
+    var resultado;
+    if (!ref) {
+      var textoPrimeira = '👋 Primeira visita registrada neste aparelho: guardamos seu retrato de agora (' +
+        eu.pos + 'º, ' + numFmt(eu.xp) + ' XP) só aqui' +
+        (dias ? ' — na próxima visita, daqui a algumas horas, comparamos seu ganho com o ritmo necessário até 31/12.'
+              : ' — na próxima visita comparamos seu ganho desde então.');
+      resultado = { html: '<p class="meu-desde-visita neutro">' + escHtml(textoPrimeira) + '</p>', texto: '' };
+    } else {
+      var dXp = eu.xp - (ref.xp || 0);
+      var diasDecorridos = Math.max((agora - ref.em) / 86400000, 1 / 24);
+      var ganhoDia = dXp / diasDecorridos;
+      var icone = dXp < 0 ? '📉' : '📈';
+      var ganhoTxt = dXp > 0 ? '+' + numFmt(dXp) + ' XP'
+        : dXp < 0 ? 'seu XP caiu ' + numFmt(Math.abs(dXp)) + ' XP'
+        : 'sem ganho de XP';
+      var base = icone + ' Desde sua última visita (' + dataHoraCurta(ref.em) + ', ' + haQuanto(ref.em, agora) + '): ' +
+        ganhoTxt + ' (posição ' + ref.pos + 'º → ' + eu.pos + 'º)';
+      // Volta 9: o mesmo ganho/ritmo tambem em venda por dia, pelo fator
+      // da funcao (ideia d da volta 8). E referencia aproximada: bonus
+      // entram no XP, entao o equivalente nao e venda fechada.
+      var ganhoVgvDia = ganhoDia / fatorXP(eu.role);
+      var ganhoVgvTxt = dXp !== 0
+        ? ' (≈ ' + moneyFmt(ganhoVgvDia) + ' de VGV líquido/dia pelo seu fator — referência, bônus entram no XP)'
+        : '';
+      var veredito, classe;
+      if (!dias) {
+        veredito = '. A apuração final foi em 31/12/2026 — sem ritmo pra comparar, fica o registro do caminho.';
+        classe = 'neutro';
+      } else if (idx === 0) {
+        if (dXp >= 0) { veredito = ganhoVgvTxt + '. Você lidera: não há ritmo pra alcançar ninguém, e seu ganho mantém a defesa no ritmo.'; classe = 'acima'; }
+        else { veredito = ganhoVgvTxt + '. Você lidera, mas caiu XP desde a última visita — abaixo do ritmo de defesa, olho em quem vem atrás.'; classe = 'abaixo'; }
+      } else if (faltaAcima <= 0) {
+        veredito = ganhoVgvTxt + '. Você está empatado em XP com quem está na frente: qualquer ganho te coloca na frente.';
+        classe = dXp > 0 ? 'acima' : 'neutro';
+      } else {
+        var ritmoNec = Math.ceil(faltaAcima / dias);
+        var esperado = ritmoNec * diasDecorridos;
+        var ritmoTxt = ', ≈ ' + numFmt(ganhoDia) + ' XP por dia' + ganhoVgvTxt +
+          '. Ritmo necessário até 31/12: ' + numFmt(ritmoNec) + ' XP/dia (' +
+          vgvDiaParaGap(faltaAcima, eu.role) + ') — você está ';
+        if (dXp > esperado + 0.5) { veredito = ritmoTxt + 'acima do ritmo. 💪'; classe = 'acima'; }
+        else if (dXp < esperado - 0.5) { veredito = ritmoTxt + 'abaixo do ritmo.'; classe = 'abaixo'; }
+        else { veredito = ritmoTxt + 'no ritmo.'; classe = 'neutro'; }
+      }
+      var texto = base + veredito;
+      resultado = { html: '<p class="meu-desde-visita ' + classe + '">' + escHtml(texto) + '</p>', texto: texto };
+    }
+    desdeCache[eu.name] = resultado;
+    return resultado;
   }
 
   // Volta 3: trajetoria das ultimas visitas neste aparelho (so posicao/XP/data).
@@ -327,29 +419,123 @@
     return html;
   }
   // Volta 3: reta final do top 3 com as distancias (mesmos numeros do ranking).
+  // Volta 4: ritmo por dia pra virar + texto pronto do top 3 (copiar/WhatsApp).
   var top3Box = document.createElement('div');
   top3Box.id = 'top3RetaFinal';
+  // Volta 11: depois de 31/12 a corrida acabou — os textos viram
+  // historico ("como ficou", "ficou a X XP"), sem declarar campeao:
+  // o resultado oficial so existe depois da homologacao do gestor e a
+  // base na tela pode ainda nao ser a final importada.
+  function posApuracao() { return diasDeCorrida() === 0; }
+  function diasDeCorrida() {
+    var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    var fim = new Date(2026, 11, 31);
+    var dias = Math.round((fim - hoje) / 86400000);
+    return dias >= 0 ? dias + 1 : 0; // contando hoje ate 31/12
+  }
+  function ritmoDia(gap) {
+    var dias = diasDeCorrida();
+    if (!dias || gap <= 0) return '';
+    return '🎯 Ritmo: ' + numFmt(Math.ceil(gap / dias)) + ' XP por dia nos ' + dias +
+      (dias === 1 ? ' dia que resta (hoje)' : ' dias de corrida contando hoje') + '.';
+  }
+  // Volta 6: traduzir o gap de XP em VGV liquido (fator da funcao ja
+  // usado no XP base: CAPTADOR 1,4 / CONSULTOR 1,2 / CLOSER 1 por R$ 1).
+  // E aproximacao honesta: bonus podem encurtar o caminho.
+  function fatorXP(role) { return { CAPTADOR: 1.4, CONSULTOR: 1.2, CLOSER: 1 }[role] || 1; }
+  function vgvParaGap(gap, role) {
+    if (!gap || gap <= 0) return '';
+    return '\u2248 ' + moneyFmt(Math.ceil(gap / fatorXP(role) - 1e-9)) + ' de VGV l\u00edquido';
+  }
+  // Volta 7: o mesmo gap traduzido em venda por dia ate 31/12 (o numero
+  // que o captador usa pra planejar o dia na reta final). Mesma conta da
+  // volta 6 dividida pelos dias de corrida contando hoje; aproximacao
+  // honesta, sem contar bonus.
+  function vgvDiaParaGap(gap, role) {
+    var dias = diasDeCorrida();
+    if (!dias || !gap || gap <= 0) return '';
+    return '\u2248 ' + moneyFmt(Math.ceil(gap / (dias * fatorXP(role)) - 1e-9)) +
+      ' de VGV l\u00edquido por dia';
+  }
   function atualizarTop3(lista) {
     if (!lista || lista.length < 2) { top3Box.innerHTML = ''; top3Box.hidden = true; return; }
     top3Box.hidden = false;
     var medalhas = ['🥇', '🥈', '🥉'];
     var lider = lista[0];
+    var pos = posApuracao();
+    var gaps = lista.slice(0, 3).map(function (p, i) {
+      if (i === 0) return pos
+        ? 'Primeiro lugar na base atual — resultado oficial só depois da homologação do gestor.'
+        : 'Liderando a corrida pela BMW X1.';
+      if (pos && i === 1) {
+        var gp1 = Math.max(0, lider.xp - p.xp);
+        return gp1 === 0 ? 'Empatou em XP com o 1º na base atual.'
+          : 'Ficou a ' + numFmt(gp1) + ' XP do 1º (' +
+            (lider.xp > 0 ? Math.round(p.xp / lider.xp * 100) : 100) + '% do XP do líder).';
+      }
+      if (pos && i === 2) {
+        var gp2 = Math.max(0, lista[1].xp - p.xp);
+        return 'Ficou a ' + numFmt(gp2) + ' XP do 2º e ' +
+          numFmt(Math.max(0, lider.xp - p.xp)) + ' XP do líder, na base atual.';
+      }
+      if (i === 1) {
+        var g1 = Math.max(0, lider.xp - p.xp);
+        return 'Faltam ' + numFmt(g1) + ' XP pra tomar a liderança (' +
+          (lider.xp > 0 ? Math.round(p.xp / lider.xp * 100) : 100) + '% do XP do líder' +
+          (g1 > 0 ? '; em venda, ' + vgvParaGap(g1, p.role) : '') + '). ' + ritmoDia(g1) +
+          // Volta 10: o ritmo do top 3 tambem em venda/dia (ideia b da volta 9).
+          (g1 > 0 && vgvDiaParaGap(g1, p.role) ? ' Em venda: ' + vgvDiaParaGap(g1, p.role) + ', sem contar bônus.' : '');
+      }
+      var g2 = Math.max(0, lista[1].xp - p.xp);
+      return 'Faltam ' + numFmt(g2) + ' XP pro 2º' +
+        (g2 > 0 ? ' (em venda, ' + vgvParaGap(g2, p.role) + ')' : '') + ' e ' +
+        numFmt(Math.max(0, lider.xp - p.xp)) + ' XP pro líder. ' + ritmoDia(g2) +
+        (g2 > 0 && vgvDiaParaGap(g2, p.role) ? ' Em venda: ' + vgvDiaParaGap(g2, p.role) + ' pro 2º, sem contar bônus.' : '');
+    });
     var linhas = lista.slice(0, 3).map(function (p, i) {
-      var gap;
-      if (i === 0) gap = 'Liderando a corrida pela BMW X1.';
-      else if (i === 1) gap = 'Faltam ' + numFmt(Math.max(0, lider.xp - p.xp)) + ' XP pra tomar a liderança (' +
-        (lider.xp > 0 ? Math.round(p.xp / lider.xp * 100) : 100) + '% do XP do líder).';
-      else gap = 'Faltam ' + numFmt(Math.max(0, lista[1].xp - p.xp)) + ' XP pro 2º e ' +
-        numFmt(Math.max(0, lider.xp - p.xp)) + ' XP pro líder.';
       return '<div class="top3-linha' + (p.name === meuNome() ? ' eu' : '') + '">' +
         '<span class="top3-medalha">' + medalhas[i] + '</span>' +
         '<span class="top3-nome">' + escHtml(p.name) + '</span>' +
         '<span>' + escHtml(p.role) + '</span>' +
         '<span class="top3-xp">' + numFmt(p.xp) + ' XP</span>' +
-        '<span class="top3-gap">' + gap + '</span></div>';
+        '<span class="top3-gap">' + gaps[i] + '</span></div>';
     }).join('');
-    top3Box.innerHTML = '<h3>🏁 Reta final — top 3</h3><p>' + diasAteApuracao() +
-      ' Quem está no pódio e quanto falta pra virar o jogo:</p>' + linhas;
+    // Volta 5: pressao no podio — o 4o tambem ameaca, e quem esta no
+    // podio precisa saber o tamanho da folga (mesmos numeros do ranking).
+    var quarto = lista.length > 3 ? lista[3] : null;
+    var pressaoPodio = '';
+    if (quarto) {
+      var gapPodio = Math.max(0, lista[2].xp - quarto.xp);
+      pressaoPodio = pos
+        ? (gapPodio === 0
+          ? '👀 Logo fora do pódio: o 4º ' + quarto.name + ' (' + quarto.role + ') empatou em XP com o 3º na base atual.'
+          : '👀 Logo fora do pódio: o 4º ' + quarto.name + ' (' + quarto.role + ') ficou a ' +
+            numFmt(gapPodio) + ' XP do 3º na base atual.')
+        : gapPodio === 0
+        ? '👀 Pressão no pódio: o 4º ' + quarto.name + ' (' + quarto.role + ') empatou em XP com o 3º.'
+        : '👀 Pressão no pódio: o 4º ' + quarto.name + ' (' + quarto.role + ') está a ' +
+          numFmt(gapPodio) + ' XP do 3º (em venda, ' + vgvParaGap(gapPodio, quarto.role) + ' dele).' +
+          (diasDeCorrida() ? ' No ritmo de ' + numFmt(Math.ceil(gapPodio / diasDeCorrida())) +
+            ' XP por dia (' + vgvDiaParaGap(gapPodio, quarto.role) + ') entra no pódio se o 3º parar.' : '');
+    }
+    var textoTop3 = (pos ? '🏁 ARENA X — como ficou o top 3 (base atual)\n'
+        : '🏁 ARENA X — reta final, corrida pela BMW X1\n') + diasAteApuracao() + '\n' +
+      lista.slice(0, 3).map(function (p, i) {
+        return medalhas[i] + ' ' + p.name + ' (' + p.role + ') — ' + numFmt(p.xp) + ' XP\n   ' + gaps[i];
+      }).join('\n') +
+      (pressaoPodio ? '\n' + pressaoPodio : '') +
+      (diasDeCorrida() ? '\nRitmo conta hoje até 31/12 e supõe quem está na frente parado — se ele pontuar, precisa mais.'
+        : '\nResultado oficial só depois da homologação do gestor.');
+    top3Box.innerHTML = '<h3>' + (pos ? '🏁 Como ficou o top 3' : '🏁 Reta final — top 3') + '</h3><p>' + diasAteApuracao() +
+      (pos ? ' O pódio como está na base atual — o resultado oficial sai depois da homologação do gestor:'
+           : ' Quem está no pódio e quanto falta pra virar o jogo:') + '</p>' + linhas +
+      (pressaoPodio ? '<p class="top3-pressao">' + escHtml(pressaoPodio) + '</p>' : '') +
+      (diasDeCorrida() ? '<p>🎯 O ritmo conta hoje até 31/12 e supõe quem está na frente parado — se ele também pontuar, precisa mais.</p>' : '') +
+      '<div class="top3-acoes"><button type="button" id="copiarTop3">📋 Copiar top 3</button>' +
+      '<a id="whatsTop3" target="_blank" rel="noopener" href="https://wa.me/?text=' +
+      encodeURIComponent(textoTop3) + '">💬 WhatsApp</a></div>';
+    var ct = el('copiarTop3');
+    if (ct) ct.addEventListener('click', function () { copiarTexto(textoTop3, ct, '📋 Copiar top 3'); });
   }
   function diasAteApuracao() {
     var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
@@ -358,7 +544,7 @@
     if (dias > 1) return 'Faltam ' + dias + ' dias pra apuração final (31/12/2026).';
     if (dias === 1) return 'Amanhã é a apuração final (31/12/2026)!';
     if (dias === 0) return 'Hoje é a apuração final (31/12/2026)!';
-    return 'Apuração final foi em 31/12/2026.';
+    return 'Regulamento encerrado em 31/12/2026 — apuração final pendente, sem campeão declarado.';
   }
   function copiarTexto(texto, botao, rotulo) {
     var confirma = function () {
@@ -401,23 +587,100 @@
       var faltaAcima = acima ? Math.max(0, acima.xp - eu.xp) : 0;
       var faltaLider = Math.max(0, lider.xp - eu.xp);
       var pctLider = lider.xp > 0 ? Math.min(100, Math.round(eu.xp / lider.xp * 100)) : 100;
-      var textoCompartilhar = '🏆 ARENA X — corrida pela BMW X1\n' +
-        'Estou em ' + eu.pos + 'º de ' + lista.length + ' (' + eu.role + ') com ' + numFmt(eu.xp) + ' XP.' +
-        (idx === 0 ? '\n👑 Liderando a corrida!' :
-          '\nFaltam ' + numFmt(faltaAcima) + ' XP pra passar o ' + acima.pos + 'º' +
-          (idx > 1 ? ' e ' + numFmt(faltaLider) + ' XP pra alcançar o líder.' : '.')) +
-        '\n' + diasAteApuracao();
+      // Volta 5: defesa — quem vem logo atras e o ritmo dele pra te passar.
+      var atras = idx < lista.length - 1 ? lista[idx + 1] : null;
+      var defesa = '';
+      if (atras) {
+        var folga = Math.max(0, eu.xp - atras.xp);
+        defesa = posApuracao()
+          ? (folga === 0
+            ? '👀 Logo atrás: ' + atras.name + ' (' + atras.pos + 'º) empatou em XP com você na base atual.'
+            : '👀 Logo atrás: ' + atras.name + ' (' + atras.pos + 'º) ficou ' + numFmt(folga) +
+              ' XP atrás de você na base atual.')
+          : folga === 0
+          ? '👀 Logo atrás: ' + atras.name + ' (' + atras.pos + 'º) empatou em XP com você.'
+          : '👀 Logo atrás: ' + atras.name + ' (' + atras.pos + 'º) está ' + numFmt(folga) +
+            ' XP atrás de você.' +
+            (diasDeCorrida() ? ' No ritmo de ' + numFmt(Math.ceil(folga / diasDeCorrida())) +
+              ' XP por dia passa você se você parar.' : '');
+      }
+      var linhaVgv = '';
+      if (posApuracao()) linhaVgv = '';
+      else if (idx === 0 && atras && eu.xp > atras.xp) {
+        linhaVgv = '💰 Sua folga de ' + numFmt(eu.xp - atras.xp) + ' XP vale ' +
+          vgvParaGap(eu.xp - atras.xp, atras.role) + ' que o ' + atras.pos +
+          'º precisaria vender pra te alcançar, sem contar bônus.';
+      } else if (idx > 0 && faltaAcima > 0) {
+        linhaVgv = '💰 Em venda: pra alcançar ' + acima.name + ', ' + vgvParaGap(faltaAcima, eu.role) +
+          ' pelo seu fator (' + eu.role + ': ' + numFmt(fatorXP(eu.role) * 1000) + ' XP por R$ 1.000)' +
+          (idx > 1 && faltaLider > 0 ? '; pro líder, ' + vgvParaGap(faltaLider, eu.role) : '') +
+          ' — sem contar bônus, que podem encurtar.';
+      }
+      // Volta 7: venda por dia pra alcancar quem esta na frente e pra
+      // defender de quem vem atras (fator de quem precisa vender).
+      var linhaVendaDia = '';
+      var diasCorrida = diasDeCorrida();
+      if (diasCorrida) {
+        var partesDia = [];
+        if (idx > 0 && faltaAcima > 0) {
+          partesDia.push('pra alcançar ' + acima.name + ', ' + vgvDiaParaGap(faltaAcima, eu.role) +
+            (idx > 1 && faltaLider > 0 ? '; pro líder, ' + vgvDiaParaGap(faltaLider, eu.role) : ''));
+        }
+        if (atras && eu.xp > atras.xp) {
+          partesDia.push('pra defender, ' + atras.name + ' precisaria de ' +
+            vgvDiaParaGap(eu.xp - atras.xp, atras.role) + ' pra te passar se você parar');
+        }
+        if (partesDia.length) {
+          linhaVendaDia = '💸 Venda por dia nos ' + diasCorrida +
+            (diasCorrida === 1 ? ' dia que resta (hoje)' : ' dias contando hoje até 31/12') +
+            ': ' + partesDia.join('; ') + '. ' +
+            (idx > 0 && faltaAcima > 0
+              ? 'Sem contar bônus; se quem está na frente pontuar, precisa mais.'
+              : 'Sem contar bônus; se você vender, sua folga aumenta.');
+        }
+      }
       var histHtml = historicoHtml(eu);
-      var deltaHtml = deltaDesdeUltimaVisita(eu, lista.length);
+      var desde = desdeUltimaVisita(eu, lista.length, faltaAcima, idx);
+      var pos = posApuracao();
+      var textoCompartilhar = '🏆 ARENA X — corrida pela BMW X1\n' +
+        (pos ? 'Fiquei em ' : 'Estou em ') + eu.pos + 'º de ' + lista.length + ' (' + eu.role + ') com ' + numFmt(eu.xp) + ' XP' +
+        (pos ? ' na base atual.' : '.') +
+        (idx === 0 ? (pos ? '\n👑 Primeiro lugar na base atual — resultado oficial só depois da homologação do gestor.'
+                          : '\n👑 Liderando a corrida!') :
+          (pos ? '\nFiquei a ' + numFmt(faltaAcima) + ' XP do ' + acima.pos + 'º' +
+            (idx > 1 ? ' e a ' + numFmt(faltaLider) + ' XP do líder.' : '.')
+          : '\nFaltam ' + numFmt(faltaAcima) + ' XP pra passar o ' + acima.pos + 'º' +
+          (idx > 1 ? ' e ' + numFmt(faltaLider) + ' XP pra alcançar o líder.' : '.') +
+          (ritmoDia(faltaAcima) ? '\n' + ritmoDia(faltaAcima) : ''))) +
+        (linhaVgv ? '\n' + linhaVgv : '') +
+        (linhaVendaDia ? '\n' + linhaVendaDia : '') +
+        (defesa ? '\n' + defesa : '') +
+        (desde.texto ? '\n' + desde.texto : '') +
+        '\n' + diasAteApuracao();
       meuBox.innerHTML = '<h3>⭐ Minha posição — ' + escHtml(eu.name) + '</h3>' +
         '<p><span class="meu-pos">' + eu.pos + 'º</span> de ' + lista.length + ' · ' + escHtml(eu.role) + ' · <b>' + numFmt(eu.xp) + ' XP</b></p>' +
-        deltaHtml + histHtml +
+        desde.html + histHtml +
         (idx === 0
-          ? '<p>👑 Você está liderando a corrida pela BMW X1. Segura essa posição! ' + diasAteApuracao() + '</p>'
+          ? (pos
+            ? '<p>👑 Você está em primeiro lugar na base atual. ' + diasAteApuracao() +
+              ' O resultado oficial sai depois da homologação do gestor.</p>'
+            : '<p>👑 Você está liderando a corrida pela BMW X1. Segura essa posição! ' + diasAteApuracao() + '</p>')
+          : pos
+          ? '<p>Você ficou a <b>' + numFmt(faltaAcima) + ' XP</b> de ' + escHtml(acima.name) + ' (' + acima.pos + 'º)' +
+            (idx > 1 ? ' e a <b>' + numFmt(faltaLider) + ' XP</b> do líder ' + escHtml(lider.name) + '.' : '.') +
+            ' Resultado oficial só depois da homologação do gestor.</p>' +
+            '<div class="meu-barra" role="img" aria-label="Você tem ' + pctLider + '% do XP do líder"><i style="width:' + pctLider + '%"></i></div>' +
+            '<p>Você tem <b>' + pctLider + '%</b> do XP do líder. ' + diasAteApuracao() + '</p>'
           : '<p>Faltam <b>' + numFmt(faltaAcima) + ' XP</b> pra passar ' + escHtml(acima.name) + ' (' + acima.pos + 'º)' +
             (idx > 1 ? ' e <b>' + numFmt(faltaLider) + ' XP</b> pra alcançar o líder ' + escHtml(lider.name) + '.' : '.') + '</p>' +
+            (ritmoDia(faltaAcima) ? '<p class="meu-ritmo">' + ritmoDia(faltaAcima) +
+              (idx > 1 && ritmoDia(faltaLider) ? ' Pra alcançar o líder: ' + numFmt(Math.ceil(faltaLider / diasDeCorrida())) + ' XP por dia.' : '') +
+              ' Se quem está na frente também pontuar, precisa mais.</p>' : '') +
             '<div class="meu-barra" role="img" aria-label="Você tem ' + pctLider + '% do XP do líder"><i style="width:' + pctLider + '%"></i></div>' +
             '<p>Você tem <b>' + pctLider + '%</b> do XP do líder. ' + diasAteApuracao() + '</p>') +
+        (linhaVgv ? '<p class="meu-vgv">' + escHtml(linhaVgv) + '</p>' : '') +
+        (linhaVendaDia ? '<p class="meu-venda-dia">' + escHtml(linhaVendaDia) + '</p>' : '') +
+        (defesa ? '<p class="meu-defesa">' + escHtml(defesa) + '</p>' : '') +
         '<div class="meu-acoes"><button type="button" id="verMeuResultado">👤 Ver meu resultado</button>' +
         '<button type="button" id="copiarMinhaPosicao">📋 Copiar minha posição</button>' +
         '<a id="whatsMinhaPosicao" target="_blank" rel="noopener" href="https://wa.me/?text=' +
