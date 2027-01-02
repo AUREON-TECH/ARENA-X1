@@ -144,7 +144,7 @@
         brDate(LATEST_PREPARED) + ')</span><small>A base nova entra pelo import do gestor em Gestão → Atualizar resultados.</small>';
     } else {
       html += posApuracao()
-        ? '<small>Regulamento encerrado em 31/12/2026 — apuração final pendente (import do gestor, funções oficiais e homologação); sem campeão declarado.</small>'
+        ? '<small>Apuração final foi em 31/12/2026 — resultado oficial só depois da homologação do gestor.</small>'
         : '<small>Ranking provisório até a apuração final de 31/12/2026.</small>';
     }
     stampBox.innerHTML = html;
@@ -544,7 +544,7 @@
     if (dias > 1) return 'Faltam ' + dias + ' dias pra apuração final (31/12/2026).';
     if (dias === 1) return 'Amanhã é a apuração final (31/12/2026)!';
     if (dias === 0) return 'Hoje é a apuração final (31/12/2026)!';
-    return 'Regulamento encerrado em 31/12/2026 — apuração final pendente, sem campeão declarado.';
+    return 'Apuração final foi em 31/12/2026.';
   }
   function copiarTexto(texto, botao, rotulo) {
     var confirma = function () {
@@ -881,6 +881,70 @@
   var rowsEl = el('rankRows');
   if (rowsEl) new MutationObserver(function () { updateMobileCards(); updateStamp(); })
     .observe(rowsEl, { childList: true });
+  /* ---------- Volta 12: link direto por aba ----------
+     #ranking, #profissional e #mural abrem na aba certa pra equipe;
+     #gestao e #regras só abrem pra gestor (nav já barra, aqui nem
+     tentamos pra não vazar a tela). Trocar de aba muda o endereço e o
+     voltar do celular volta de aba em vez de sair do app. */
+  var ABA_POR_HASH = { ranking: 'ranking', profissional: 'professional', mural: 'arena', arena: 'arena', gestao: 'management', regras: 'rules', login: 'login' };
+  var HASH_POR_ABA = { ranking: 'ranking', professional: 'profissional', arena: 'mural', management: 'gestao', rules: 'regras', login: 'login' };
+  var TITULO_POR_ABA = { ranking: 'Ranking geral', professional: 'Profissional', arena: 'Arena • Mural', management: 'Gestão', rules: 'Regras', login: 'Login dos gestores' };
+  var tituloBase = document.title;
+  var linkInicialAplicado = false;
+  var aplicandoHash = false;
+  function abaAtual() {
+    var v = document.querySelector('.view:not(.hidden)');
+    return v ? v.id : null;
+  }
+  function podeAbrir(id) {
+    if (typeof accessGranted === 'undefined' || !accessGranted) return false;
+    if ((id === 'management' || id === 'rules') && !(typeof admin !== 'undefined' && admin)) return false;
+    return !!document.getElementById(id);
+  }
+  function refletirAbaNoEndereco(empurrar) {
+    var id = abaAtual();
+    if (!id || !HASH_POR_ABA[id]) return;
+    document.title = TITULO_POR_ABA[id] + ' · ' + tituloBase;
+    var alvo = '#' + HASH_POR_ABA[id];
+    if (location.hash === alvo) return;
+    try {
+      if (empurrar) history.pushState(null, '', alvo);
+      else history.replaceState(null, '', alvo);
+    } catch (e) { /* file:// antigo: sem endereço, app segue igual */ }
+  }
+  function abrirDoHash() {
+    var chave = (location.hash || '').replace(/^#/, '').toLowerCase();
+    var id = ABA_POR_HASH[chave];
+    if (!id) { refletirAbaNoEndereco(false); return; }
+    if (!podeAbrir(id)) { refletirAbaNoEndereco(false); return; }
+    if (abaAtual() === id) { refletirAbaNoEndereco(false); return; }
+    aplicandoHash = true;
+    try { nav(id); } finally { aplicandoHash = false; }
+    refletirAbaNoEndereco(false);
+  }
+  function aplicarLinkInicial() {
+    if (linkInicialAplicado) return;
+    if (typeof accessGranted === 'undefined' || !accessGranted) return;
+    linkInicialAplicado = true;
+    abrirDoHash();
+  }
+  new MutationObserver(aplicarLinkInicial).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  var esperaLink = setInterval(function () {
+    aplicarLinkInicial();
+    if (linkInicialAplicado) clearInterval(esperaLink);
+  }, 400);
+  setTimeout(function () { clearInterval(esperaLink); linkInicialAplicado = true; }, 15000);
+  window.addEventListener('hashchange', function () {
+    if (!linkInicialAplicado) return;
+    abrirDoHash();
+  });
+  document.querySelectorAll('.view').forEach(function (v) {
+    new MutationObserver(function () {
+      if (!linkInicialAplicado || aplicandoHash) return;
+      if (!v.classList.contains('hidden')) refletirAbaNoEndereco(true);
+    }).observe(v, { attributes: true, attributeFilter: ['class'] });
+  });
+
   updateStamp();
   updateMobileCards();
 })();
